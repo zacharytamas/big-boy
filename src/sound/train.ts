@@ -4,7 +4,7 @@ import { createMixer } from './mixer';
 import { loadEngine } from './samples';
 import { pullWhistle } from './whistle';
 
-// No audio context until a user gesture. Each control can load independently.
+// Each control can load independently on one shared audio context.
 export function createTrain() {
   let context: AudioContext | undefined;
   let mixer: ReturnType<typeof createMixer> | undefined;
@@ -16,7 +16,6 @@ export function createTrain() {
 
   function open() {
     const ctx = (context ??= new AudioContext());
-    const ready = ctx.state === 'running' ? Promise.resolve() : ctx.resume();
     const graph = (mixer ??= createMixer(ctx));
     function sample(name: string) {
       let pending = samples.get(name);
@@ -35,7 +34,7 @@ export function createTrain() {
       }
       return pending;
     }
-    return { ctx, graph, ready, sample };
+    return { ctx, graph, sample };
   }
 
   return {
@@ -47,9 +46,14 @@ export function createTrain() {
       pressure = value;
       whistle?.pressure(value);
     },
+    // Browsers may block audio until a gesture. Until then the engine runs on
+    // the suspended clock, and the first gesture starts it in place.
+    unlock() {
+      if (context && context.state !== 'running') void context.resume();
+    },
     async engine() {
-      const { ctx, graph, ready, sample } = open();
-      const [buffers] = await Promise.all([loadEngine(sample), ready]);
+      const { ctx, graph, sample } = open();
+      const buffers = await loadEngine(sample);
       return () => {
         const run = startEngine(graph, buffers, speed === 0);
         // A short lookahead lets the audio clock place strokes between UI ticks.
@@ -66,7 +70,8 @@ export function createTrain() {
       };
     },
     async whistle() {
-      const { graph, ready, sample } = open();
+      const { ctx, graph, sample } = open();
+      const ready = ctx.state === 'running' ? undefined : ctx.resume();
       const [buffer] = await Promise.all([sample('Whistle'), ready]);
       return () => {
         whistle = pullWhistle(graph, buffer, pressure);

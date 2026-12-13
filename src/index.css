@@ -126,7 +126,7 @@ header button {
   position: absolute;
   top: calc(5 * var(--u));
   right: calc(5 * var(--u));
-  display: grid;
+  display: none;
   place-items: center;
   width: 44px;
   height: 44px;
@@ -632,6 +632,9 @@ footer {
     left: 28%;
     right: 21%;
   }
+  header button {
+    display: grid;
+  }
   .speed {
     top: 45%;
     left: 30%;
@@ -670,8 +673,8 @@ footer {
     line-height: 1.2;
   }
   footer {
-    left: 4%;
-    right: 15%;
+    left: 28%;
+    right: 21%;
     height: 16%;
     bottom: 2.7%;
   }

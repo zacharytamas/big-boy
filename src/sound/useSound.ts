@@ -21,26 +21,28 @@ export function useSound(prepare: Prepare) {
   }, [cancel]);
   useEffect(() => cancel, [cancel]);
 
-  async function start(short = false) {
-    if (current.current) return;
-    const request: { stop?: Stop } = {};
-    current.current = request;
-    setState('loading');
-    try {
-      const play = await prepare();
-      if (current.current !== request) return;
-      request.stop = play();
-      setState('playing');
-      if (short) stop();
-    } catch {
-      if (current.current === request) {
-        current.current = null;
-        setState('error');
+  const start = useCallback(
+    async (short = false) => {
+      if (current.current) return;
+      const request: { stop?: Stop } = {};
+      current.current = request;
+      setState('loading');
+      try {
+        const play = await prepare();
+        if (current.current !== request) return;
+        request.stop = play();
+        setState('playing');
+        if (short) stop();
+      } catch {
+        if (current.current === request) {
+          current.current = null;
+          setState('error');
+        }
       }
-    }
-  }
+    },
+    [prepare, stop]
+  );
   return {
-    toggle: () => (current.current ? stop() : void start()),
     state,
     active: state === 'loading' || state === 'playing',
     start,

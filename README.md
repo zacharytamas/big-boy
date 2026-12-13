@@ -31,10 +31,13 @@ them to school every weekday morning with bells and whistles blaring the whole w
 
 ### Getting rolling
 
-Tap **Engine** to start, then slide the red **Throttle** up through eight
-notches. Speed builds gradually, reaching 60 mph at **Notch 8**. Pull back to
+The engine starts with the **Throttle** in **Brake**. If the cab is silent,
+tap the screen to enable sound. If the engine sound fails to load, tap
+again to retry.
+
+Slide the red **Throttle** up through eight notches. Speed builds gradually,
+reaching 60 mph at **Notch 8**. Pull back to
 **Coast** to roll without exhaust, or all the way down to **Brake** to stop.
-Turning off the engine while moving lets the train coast to a halt.
 
 Tap the track to jump to a notch, or drag the handle. The lever follows your
 finger even if it drifts sideways. With the throttle focused, use the arrow
@@ -43,17 +46,19 @@ keys, Home, or End.
 ### Watching the train
 
 Big Boy's 68-inch driving wheels, connecting rods, and passing scenery move
-with your speed. Start the engine to light the headlamp and cab. Watch the
-smoke trail farther behind the stack as you pick up speed.
+with your speed. Watch the smoke trail farther behind the stack as you
+pick up speed.
 
-Tap the expand icon to fill the cab with the train. Swipe sideways to see
-the tender. Tap the restore icon or press Escape to return to the controls
-without interrupting the engine. The animation respects reduced-motion settings.
+In landscape mode, tap the expand icon to fill the cab with the train.
+Swipe sideways to see the tender. Tap the restore icon or press Escape to
+return to the controls without interrupting the engine.
+The animation respects reduced-motion settings.
 
 ### Whistle and bell
 
 Hold **Whistle** and pull down for more steam or push up for less. Listen for
 the change in tone and watch the pressure gauge dip as a white plume rises.
+Release the whistle and watch the last clouds drift away.
 With a keyboard, hold Space or Enter and adjust the valve with the arrow keys.
 Tap **Bell** to start ringing and tap again to let the last ring fade out.
 
@@ -73,8 +78,8 @@ When the cab dares you to **Hold whistle!**, hold it for five uninterrupted
 seconds. The warning beeps get faster over the last three seconds, then the
 whole cab goes up in a loud blast. Tap **Fix the train!** to play again.
 
-Changed your mind? Release the whistle, ease off the throttle, stop the
-engine, or switch to GPS to cancel the countdown. The boiler can't blow in
+Changed your mind? Release the whistle, ease off the throttle, or switch
+to GPS to cancel the countdown. The boiler can't blow in
 GPS mode, even at highway speed.
 
 ### Dynamic sound
@@ -90,9 +95,8 @@ pairs at their original pitch. The rhythm follows the driving wheels. Above
 still hear the rolling rumble and rod knocks. Rail joints clank according
 to distance traveled.
 
-The engine and whistle load on first use. Stopping the engine or releasing
-the whistle during loading cancels that sound. If loading fails, tap the
-control again to retry.
+The whistle loads on first use. Release it during loading to cancel the
+sound. If loading fails, pull the whistle again to retry.
 
 ## Local development
 

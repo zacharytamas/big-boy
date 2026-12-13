@@ -56,11 +56,11 @@ export const speedMachine = createMachine({
       | { type: 'SET_SPEED'; mph: number | null }
       | { type: 'GPS_FAILED'; denied: boolean }
       | { type: 'THROTTLE'; notch: number }
-      | { type: 'TICK'; seconds: number; powered: boolean };
+      | { type: 'TICK'; seconds: number };
   },
   id: 'speed',
   initial: 'static',
-  context: { mph: 0, notch: 0, error: null },
+  context: { mph: 0, notch: -1, error: null },
   states: {
     auto: {
       entry: assign({ mph: null, notch: 0, error: null }),
@@ -94,11 +94,7 @@ export const speedMachine = createMachine({
         TICK: {
           actions: assign({
             mph: ({ context, event }) =>
-              nextSpeed(
-                context.mph ?? 0,
-                event.powered ? context.notch : Math.min(0, context.notch),
-                event.seconds
-              ),
+              nextSpeed(context.mph ?? 0, context.notch, event.seconds),
           }),
         },
       },
