@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useMachine } from '@xstate/react';
+import { Kaboom } from './components/Kaboom';
 import { CabButton } from './components/CabButton';
 import { Gauge } from './components/Gauge';
 import { Throttle } from './components/Throttle';
@@ -11,6 +12,46 @@ import { useSound } from './sound/useSound';
 
 function App() {
   const [train] = useState(createTrain);
+  const [exploded, setExploded] = useState(false);
+  useEffect(() => train.close, [train]);
+  const explode = useCallback(() => {
+    train.setPressure(0.82);
+    train.blowout();
+    setExploded(true);
+  }, [train]);
+  return exploded ? (
+    <Kaboom repair={() => setExploded(false)} />
+  ) : (
+    <Cab train={train} explode={explode} />
+  );
+}
+
+type Train = ReturnType<typeof createTrain>;
+
+function Countdown({ train, explode }: { train: Train; explode(): void }) {
+  const [seconds, setSeconds] = useState(5);
+  useEffect(() => {
+    let remaining = 5;
+    const timer = window.setInterval(() => {
+      remaining--;
+      if (!remaining) {
+        window.clearInterval(timer);
+        explode();
+      } else {
+        setSeconds(remaining);
+        if (remaining <= 3) train.warning(remaining);
+      }
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [train, explode]);
+  return (
+    <strong className={seconds <= 3 ? 'danger' : ''} role="status">
+      Overload in {seconds}!
+    </strong>
+  );
+}
+
+function Cab({ train, explode }: { train: Train; explode(): void }) {
   const [gpsLoad, setGpsLoad] = useState(66);
   const [pressure, setPressure] = useState(82);
   function changePressure(value: number) {
@@ -19,13 +60,14 @@ function App() {
   }
   const engine = useSound(train.engine);
   const whistle = useSound(train.whistle);
-  useEffect(() => train.close, [train]);
+
   const [bell, sendBell] = useMachine(bellMachine);
   const ringing = bell.matches('ringing');
   const [speed, send] = useMachine(speedMachine);
   const gps = speed.matches('auto');
   const { mph, notch, error } = speed.context;
   const powered = engine.state === 'playing';
+  const fullSpeed = powered && !gps && notch === 8 && mph === cruiseSpeed(8);
   const moving = (mph ?? 0) >= 1;
   const simulate = !gps && mph !== cruiseSpeed(powered ? notch : 0);
   useEffect(() => {
@@ -117,14 +159,16 @@ function App() {
           tap={() => void whistle.start(true)}
         />
         <div className="indicators">
-          {failed ? (
+          {fullSpeed && whistle.state === 'playing' ? (
+            <Countdown train={train} explode={explode} />
+          ) : failed ? (
             <span role="alert">Could not play {failed[0]}. Tap to retry.</span>
           ) : message ? (
             <span role="status">{message}</span>
           ) : loading ? (
             <span role="status">Loading {loading[0]}…</span>
           ) : (
-            <span>{driving}</span>
+            <span>{fullSpeed ? 'Hold whistle!' : driving}</span>
           )}
         </div>
         <footer>

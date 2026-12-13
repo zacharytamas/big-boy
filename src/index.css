@@ -304,6 +304,8 @@ h1:after {
     0 1px #ecd39255;
   border-radius: 9px;
   cursor: grab;
+  touch-action: none;
+  -webkit-touch-callout: none;
 }
 .slot,
 .marks,
@@ -381,13 +383,12 @@ h1:after {
   box-shadow:
     var(--bevel),
     0 4px 6px #000a;
-  transition: top 0.07s;
 }
 .gate input {
   appearance: none;
   writing-mode: vertical-lr;
   direction: rtl;
-  touch-action: none;
+  pointer-events: none;
   inset: 0 -12%;
   width: 124%;
   height: 100%;
@@ -395,12 +396,7 @@ h1:after {
   cursor: grab;
   margin: 0;
 }
-.gate input::-webkit-slider-thumb {
-  appearance: none;
-  height: calc(32 * var(--u));
-  width: 100%;
-}
-.gate input:active {
+.gate:active {
   cursor: grabbing;
 }
 .steam {
