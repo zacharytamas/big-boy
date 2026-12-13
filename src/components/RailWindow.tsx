@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createScene, type Motion } from './drawTrain';
 
 export function RailWindow({ mph, powered, whistling, load }: Motion) {
+  const toggle = useRef<HTMLButtonElement>(null);
   const panorama = useRef<HTMLDivElement>(null);
   const [expanded, setExpanded] = useState(false);
   useEffect(() => {
@@ -13,7 +14,9 @@ export function RailWindow({ mph, powered, whistling, load }: Motion) {
       view.scrollLeft = view.scrollWidth * 0.095;
     }
     function escape(event: KeyboardEvent) {
-      if (event.key === 'Escape') setExpanded(false);
+      if (event.key !== 'Escape') return;
+      if (document.activeElement === view) toggle.current?.focus();
+      setExpanded(false);
     }
     document.addEventListener('keydown', escape);
     return () => document.removeEventListener('keydown', escape);
@@ -87,6 +90,7 @@ export function RailWindow({ mph, powered, whistling, load }: Motion) {
         <canvas ref={canvas} width="1000" height="562" aria-hidden="true" />
       </div>
       <button
+        ref={toggle}
         type="button"
         aria-label={
           expanded ? 'Restore cab controls' : 'Expand locomotive view'
