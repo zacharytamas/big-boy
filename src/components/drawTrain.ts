@@ -1,12 +1,13 @@
 import { driverTurnsPerSecond } from '../drivers';
 export type Motion = {
   mph: number;
-  powered: boolean;
   whistling: boolean;
   load: number;
 };
 
 const driverRadius = 56;
+const puffRate = 1.1;
+const puffInterval = 1 / (18 * puffRate);
 
 type Pen = CanvasRenderingContext2D;
 
@@ -77,7 +78,15 @@ function drivers(ctx: Pen, first: number, angle: number) {
 export function createScene(ctx: Pen, image: HTMLImageElement) {
   const cloud = new Path2D(puff);
   const locomotive = new Path2D(body);
-  return function drawTrain(state: Motion, turns: number, time: number) {
+  // Whistle puff birth times on the animation clock, oldest first.
+  const puffs: number[] = [];
+  let nextPuff: number | undefined;
+  return function drawTrain(
+    state: Motion,
+    turns: number,
+    time: number,
+    still = false
+  ) {
     const angle = -turns * 2 * Math.PI;
     const distance = -angle * driverRadius;
     const plumeRate = 0.32 + driverTurnsPerSecond(state.mph) * 0.14;
@@ -132,12 +141,10 @@ export function createScene(ctx: Pen, image: HTMLImageElement) {
     }
     drivers(ctx, 518, angle);
     drivers(ctx, 1076, angle + 1.7);
-    if (state.powered) {
-      ctx.fillStyle = '#fff5b0';
-      ctx.fillRect(368, 555, 10, 13);
-      ctx.fillStyle = '#ffc65a99';
-      ctx.fillRect(1688, 612, 18, 38);
-    }
+    ctx.fillStyle = '#fff5b0';
+    ctx.fillRect(368, 555, 10, 13);
+    ctx.fillStyle = '#ffc65a99';
+    ctx.fillRect(1688, 612, 18, 38);
     function steam(
       x: number,
       y: number,
@@ -146,7 +153,7 @@ export function createScene(ctx: Pen, image: HTMLImageElement) {
       white: boolean
     ) {
       ctx.save();
-      const drift = time - age / (white ? 1.1 : plumeRate);
+      const drift = time - age / (white ? puffRate : plumeRate);
       ctx.translate(
         x + age * (160 + state.mph * 23) + age * 65 * Math.sin(drift * 6),
         y -
@@ -165,20 +172,33 @@ export function createScene(ctx: Pen, image: HTMLImageElement) {
       ctx.restore();
     }
     // Keep the plume connected as it stretches back across the boiler.
-    if (state.powered) {
-      for (let i = 23; i >= 0; i--) {
-        steam(
-          507,
-          521,
-          (time * 0.32 + turns * 0.14 + i / 24) % 1,
-          0.94 + state.load * 0.55,
-          false
-        );
+    for (let i = 23; i >= 0; i--) {
+      steam(
+        507,
+        521,
+        (time * 0.32 + turns * 0.14 + i / 24) % 1,
+        0.94 + state.load * 0.55,
+        false
+      );
+    }
+    if (!state.whistling || still) nextPuff = undefined;
+    if (still) {
+      puffs.length = 0;
+      if (state.whistling) {
+        for (let i = 17; i >= 0; i--) steam(1395, 542, i / 18, 0.62, true);
       }
+      return;
     }
     if (state.whistling) {
-      for (let i = 17; i >= 0; i--)
-        steam(1395, 542, (time * 1.1 + i / 18) % 1, 0.62, true);
+      nextPuff ??= time;
+      while (nextPuff <= time) {
+        puffs.push(nextPuff);
+        nextPuff += puffInterval;
+      }
+    }
+    while (puffs.length && (time - puffs[0]) * puffRate >= 1) puffs.shift();
+    for (const birth of puffs) {
+      steam(1395, 542, (time - birth) * puffRate, 0.62, true);
     }
   };
 }

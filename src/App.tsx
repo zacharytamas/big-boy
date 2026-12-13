@@ -29,6 +29,9 @@ function App() {
 
 type Train = ReturnType<typeof createTrain>;
 
+// Events that let a page start audio.
+const gestures = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'];
+
 function Countdown({ train, explode }: { train: Train; explode(): void }) {
   const [seconds, setSeconds] = useState(5);
   useEffect(() => {
@@ -61,16 +64,29 @@ function Cab({ train, explode }: { train: Train; explode(): void }) {
   }
   const engine = useSound(train.engine);
   const whistle = useSound(train.whistle);
+  const { state: engineState, start: startEngine } = engine;
+  // The engine always runs. A gesture unlocks blocked audio or retries a failed load.
+  useEffect(() => {
+    if (engineState === 'off') void startEngine();
+    function wake() {
+      train.unlock();
+      if (engineState === 'error') void startEngine();
+    }
+    for (const type of gestures) document.addEventListener(type, wake, true);
+    return () => {
+      for (const type of gestures)
+        document.removeEventListener(type, wake, true);
+    };
+  }, [train, engineState, startEngine]);
 
   const [bell, sendBell] = useMachine(bellMachine);
   const ringing = bell.matches('ringing');
   const [speed, send] = useMachine(speedMachine);
   const gps = speed.matches('auto');
   const { mph, notch, error } = speed.context;
-  const powered = engine.state === 'playing';
-  const fullSpeed = powered && !gps && notch === 8 && mph === cruiseSpeed(8);
+  const fullSpeed = !gps && notch === 8 && mph === cruiseSpeed(8);
   const moving = (mph ?? 0) >= 1;
-  const simulate = !gps && mph !== cruiseSpeed(powered ? notch : 0);
+  const simulate = !gps && mph !== cruiseSpeed(notch);
   useEffect(() => {
     if (!simulate) return;
     let last = performance.now();
@@ -80,28 +96,25 @@ function Cab({ train, explode }: { train: Train; explode(): void }) {
       send({
         type: 'TICK',
         seconds: Math.min(0.25, (now - last) / 1000),
-        powered,
       });
       last = now;
     }, 50);
     return () => window.clearInterval(timer);
-  }, [simulate, powered, send]);
+  }, [simulate, send]);
   const load = gps ? gpsLoad / 100 : Math.max(0, notch) / 8;
   useEffect(() => train.setMotion(mph ?? 0, load), [train, mph, load]);
-  const steam = powered
-    ? Math.round(300 - 22 * load - (whistle.active ? pressure * 0.42 : 0))
-    : 0;
-  const driving = !powered
-    ? 'Start engine'
-    : gps
-      ? 'GPS · ' + (moving ? 'Running' : 'Idling')
-      : notch < 0
-        ? 'Brake applied'
-        : notch === 0
-          ? moving
-            ? 'Coasting'
-            : 'Raise throttle'
-          : 'Running';
+  const steam = Math.round(
+    300 - 22 * load - (whistle.active ? pressure * 0.42 : 0)
+  );
+  const driving = gps
+    ? 'GPS · ' + (moving ? 'Running' : 'Idling')
+    : notch < 0
+      ? 'Brake applied'
+      : notch === 0
+        ? moving
+          ? 'Coasting'
+          : 'Raise throttle'
+        : 'Running';
   const sounds = [
     ['engine', engine],
     ['whistle', whistle],
@@ -112,12 +125,7 @@ function Cab({ train, explode }: { train: Train; explode(): void }) {
   return (
     <main aria-label="Big Boy" className="cab">
       <div className="panel">
-        <RailWindow
-          mph={mph ?? 0}
-          powered={powered}
-          load={load}
-          whistling={whistle.active}
-        />
+        <RailWindow mph={mph ?? 0} load={load} whistling={whistle.active} />
         <Gauge value={mph} />
         <Throttle
           gps={gps}
@@ -151,14 +159,6 @@ function Cab({ train, explode }: { train: Train; explode(): void }) {
           )}
         </div>
         <footer>
-          <CabButton
-            name="Engine"
-            active={engine.active}
-            onClick={engine.toggle}
-            status={
-              !engine.active ? 'Not Running' : moving ? 'Running' : 'Idling'
-            }
-          />
           <CabButton
             name="Bell"
             active={ringing}

@@ -53,13 +53,13 @@ const Face = memo(function Face({ boiler }: { boiler: boolean }) {
       ) : (
         <>
           <text x="120" y="79" fontSize="12" letterSpacing="1">
-            BIG BOY 4014
+            BIG BOY
           </text>
-          <text x="120" y="95" fontSize="10" letterSpacing="2">
-            M.P.H.
-          </text>
-          <text x="120" y="211" fontSize="9" letterSpacing="1.5">
+          <text x="120" y="95" fontSize="9" letterSpacing="1.5">
             UNION PACIFIC
+          </text>
+          <text x="120" y="211" fontSize="10" letterSpacing="2">
+            M.P.H.
           </text>
         </>
       )}

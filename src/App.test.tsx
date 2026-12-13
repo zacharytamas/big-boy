@@ -53,6 +53,9 @@ function setThrottle(notch: number) {
   });
 }
 
+// Let the engine samples that load on mount finish decoding.
+const settle = () => act(async () => {});
+
 function roll(ms: number) {
   act(() => {
     vi.advanceTimersByTime(ms);
@@ -62,8 +65,8 @@ function roll(ms: number) {
 test('manual throttle builds speed over time, coasts with no exhaust and brakes to a stop', async () => {
   useClock();
   render(<App />);
+  await settle();
   expect(screen.getByText('0 mph')).toBeInTheDocument();
-  await act(async () => fireEvent.click(screen.getByText('Engine')));
   setThrottle(8);
   expect(screen.getByText('0 mph')).toBeInTheDocument();
   roll(2000);
@@ -123,14 +126,48 @@ test('unmounting stops GPS tracking and releases the ringing bell', () => {
   expect(Howl.prototype.loop).toHaveBeenCalledWith(false, 7);
 });
 
-test('the engine schedules at the current speed, then stops', async () => {
-  render(<App />);
-  await act(async () => fireEvent.click(screen.getByText('Engine')));
-  expect(screen.getByText('Idling')).toBeInTheDocument();
+test('one engine spins up at rest with the brake applied and unmount stops it', async () => {
+  useClock();
+  const { unmount } = render(<App />, { reactStrictMode: true });
+  await settle();
+  expect(startEngine).toHaveBeenCalledOnce();
+  expect(startEngine).toHaveBeenCalledWith(
+    expect.anything(),
+    expect.anything(),
+    true
+  );
   expect(advance).toHaveBeenCalledWith(1, 1.09, 0, 0);
-  fireEvent.click(screen.getByText('Engine'));
+  expect(screen.getByText('Brake applied')).toBeInTheDocument();
+  expect(screen.getByLabelText('Throttle')).toHaveValue('-1');
+  expect(screen.queryByRole('button', { name: 'Engine' })).toBeNull();
+  advance.mockClear();
+  vi.advanceTimersByTime(100);
+  expect(advance).toHaveBeenCalledTimes(4);
+  unmount();
+  vi.advanceTimersByTime(100);
   expect(stop).toHaveBeenCalledOnce();
-  expect(screen.getByText('Not Running')).toBeInTheDocument();
+  expect(advance).toHaveBeenCalledTimes(4);
+});
+
+test('blocked audio runs the engine on the suspended clock until the first gesture', async () => {
+  const resume = vi.fn(async () => {});
+  vi.stubGlobal(
+    'AudioContext',
+    class {
+      currentTime = 0;
+      state = 'suspended';
+      resume = resume;
+      decodeAudioData = async () => ({});
+      close = vi.fn();
+    }
+  );
+  render(<App />);
+  await settle();
+  expect(startEngine).toHaveBeenCalledOnce();
+  expect(resume).not.toHaveBeenCalled();
+  expect(screen.getByText('Brake applied')).toBeInTheDocument();
+  fireEvent.pointerDown(document.body);
+  expect(resume).toHaveBeenCalledOnce();
 });
 
 test('switching the bell off disables looping for the active ring', () => {
@@ -179,36 +216,16 @@ test('GPS stops chuffing at zero and resumes on the same engine', async () => {
   fireEvent.click(screen.getByText('GPS'));
   const [update] = watchPosition.mock.calls[0];
   act(() => update({ coords: { speed: 10 } }));
-  await act(async () => fireEvent.click(screen.getByText('Engine')));
+  await settle();
   expect(advance).toHaveBeenLastCalledWith(1, 1.09, 10 / 0.44704, 0.66);
   act(() => update({ coords: { speed: 0 } }));
   vi.advanceTimersByTime(25);
-  expect(screen.getByText('Idling')).toBeInTheDocument();
+  expect(screen.getByText('GPS · Idling')).toBeInTheDocument();
   expect(advance).toHaveBeenLastCalledWith(1, 1.09, 0, 0.66);
   act(() => update({ coords: { speed: 5 } }));
   vi.advanceTimersByTime(25);
   expect(advance).toHaveBeenLastCalledWith(1, 1.09, 5 / 0.44704, 0.66);
   expect(startEngine).toHaveBeenCalledOnce();
-});
-
-test('the engine starts from idle and switching off lets it coast', async () => {
-  useClock();
-  render(<App />);
-  setThrottle(8);
-  roll(500);
-  expect(screen.getByText('0 mph')).toBeInTheDocument();
-  await act(async () => fireEvent.click(screen.getByText('Engine')));
-  expect(startEngine).toHaveBeenCalledWith(
-    expect.anything(),
-    expect.anything(),
-    true
-  );
-  roll(1000);
-  fireEvent.click(screen.getByText('Engine'));
-  roll(1000);
-  expect(screen.getByText('4 mph')).toBeInTheDocument();
-  roll(4000);
-  expect(screen.getByText('0 mph')).toBeInTheDocument();
 });
 
 test('GPS permission denial returns to manual control and retry clears the message', () => {
@@ -236,30 +253,13 @@ test('missing GPS speed idles without losing the watch', async () => {
   fireEvent.click(screen.getByText('GPS'));
   const [update] = watchPosition.mock.calls[0];
   act(() => update({ coords: { speed: null } }));
-  await act(async () => fireEvent.click(screen.getByText('Engine')));
+  await settle();
   expect(advance).toHaveBeenCalledWith(1, 1.09, 0, 0.66);
   expect(screen.getByRole('status')).toHaveTextContent(/waiting/i);
   expect(clearWatch).not.toHaveBeenCalled();
   act(() => update({ coords: { speed: 10 } }));
   vi.advanceTimersByTime(25);
   expect(advance).toHaveBeenLastCalledWith(1, 1.09, 10 / 0.44704, 0.66);
-});
-
-test('rapid restart leaves one scheduler and unmount stops it', async () => {
-  useClock();
-  const { unmount } = render(<App />);
-  const toggle = screen.getByText('Engine');
-  await act(async () => fireEvent.click(toggle));
-  fireEvent.click(toggle);
-  await act(async () => fireEvent.click(toggle));
-  expect(stop).toHaveBeenCalledOnce();
-  advance.mockClear();
-  vi.advanceTimersByTime(100);
-  expect(advance).toHaveBeenCalledTimes(4);
-  unmount();
-  vi.advanceTimersByTime(100);
-  expect(stop).toHaveBeenCalledTimes(2);
-  expect(advance).toHaveBeenCalledTimes(4);
 });
 
 test('release during loading cannot play a late whistle', async () => {
@@ -269,16 +269,13 @@ test('release during loading cannot play a late whistle', async () => {
     fireEvent.pointerDown(whistle, { pointerId: 1 });
     fireEvent.pointerUp(whistle, { pointerId: 1 });
   });
-  expect(fetchSample).toHaveBeenCalledOnce();
+  expect(fetchSample).toHaveBeenCalledWith('/sounds/Whistle.wav');
   expect(pullWhistle).not.toHaveBeenCalled();
 });
 
 test('speed changes during startup apply to a single engine', async () => {
   render(<App />);
-  await act(async () => {
-    fireEvent.click(screen.getByText('Engine'));
-    setThrottle(4);
-  });
+  await act(async () => setThrottle(4));
   expect(startEngine).toHaveBeenCalledOnce();
   expect(advance).toHaveBeenCalledWith(1, 1.09, 0, 0.5);
 });
@@ -302,25 +299,24 @@ test('manual controls remain available if GPS registration throws', () => {
   expect(screen.getByLabelText('Throttle')).toBeInTheDocument();
 });
 
-test('turning off during loading cancels playback', async () => {
-  render(<App />);
-  const toggle = screen.getByText('Engine');
-  await act(async () => {
-    fireEvent.click(toggle);
-    fireEvent.click(toggle);
-  });
+test('unmounting during loading cancels the engine', async () => {
+  render(<App />).unmount();
+  await settle();
   expect(fetchSample).toHaveBeenCalled();
   expect(startEngine).not.toHaveBeenCalled();
 });
 
-test('a failed sample can be retried', async () => {
+test('the train drives without engine audio and a tap retries a failed load', async () => {
+  useClock();
   fetchSample.mockRejectedValueOnce(new Error('offline'));
   render(<App />);
-  const toggle = screen.getByText('Engine');
-  await act(async () => fireEvent.click(toggle));
-  expect(screen.getByRole('alert')).toHaveTextContent(/retry/i);
-  expect(toggle.closest('button')).toHaveAttribute('aria-pressed', 'false');
-  await act(async () => fireEvent.click(toggle));
+  await settle();
+  expect(screen.getByRole('alert')).toHaveTextContent(/engine.*retry/i);
+  setThrottle(8);
+  roll(2000);
+  expect(screen.getByText('11 mph')).toBeInTheDocument();
+  expect(startEngine).not.toHaveBeenCalled();
+  await act(async () => fireEvent.pointerDown(document.body));
   expect(startEngine).toHaveBeenCalledOnce();
   expect(screen.queryByRole('alert')).toBeNull();
 });
@@ -328,7 +324,7 @@ test('a failed sample can be retried', async () => {
 test('controls expose their names and toggle states', () => {
   mockGeolocation();
   render(<App />);
-  for (const name of ['Engine', 'Bell', 'GPS']) {
+  for (const name of ['Bell', 'GPS']) {
     const button = screen.getByRole('button', { name, pressed: false });
     fireEvent.click(button);
     expect(button).toHaveAttribute('aria-pressed', 'true');
@@ -414,7 +410,7 @@ test('full throttle settles at 60 mph, and GPS takes over without drift', async 
   useClock();
   const { watchPosition } = mockGeolocation();
   render(<App />);
-  await act(async () => fireEvent.click(screen.getByText('Engine')));
+  await settle();
   setThrottle(8);
   roll(45000);
   expect(screen.getByText('60 mph')).toBeInTheDocument();
@@ -433,7 +429,7 @@ test('full throttle settles at 60 mph, and GPS takes over without drift', async 
 test('only an uninterrupted five-second whistle at full speed blows the cab apart, then repair resets it', async () => {
   useClock();
   render(<App />);
-  await act(async () => fireEvent.click(screen.getByText('Engine')));
+  await settle();
   fireEvent.click(screen.getByText('Bell'));
   const whistle = screen.getByRole('button', { name: 'Whistle' });
   const hold = () =>
@@ -464,9 +460,14 @@ test('only an uninterrupted five-second whistle at full speed blows the cab apar
   expect(Howl.prototype.loop).toHaveBeenCalledWith(false, 7);
   fireEvent.click(screen.getByText('Fix the train!'));
   expect(screen.getByText('0 mph')).toBeInTheDocument();
-  expect(screen.getByLabelText('Throttle')).toHaveValue('0');
-  await act(async () => fireEvent.click(screen.getByText('Engine')));
-  expect(screen.getByText('Idling')).toBeInTheDocument();
+  expect(screen.getByLabelText('Throttle')).toHaveValue('-1');
+  await settle();
+  expect(startEngine).toHaveBeenCalledTimes(2);
+  expect(startEngine).toHaveBeenLastCalledWith(
+    expect.anything(),
+    expect.anything(),
+    true
+  );
 });
 
 test('GPS at highway speed never starts a whistle countdown', async () => {
@@ -475,7 +476,7 @@ test('GPS at highway speed never starts a whistle countdown', async () => {
   render(<App />);
   fireEvent.click(screen.getByText('GPS'));
   act(() => watchPosition.mock.calls[0][0]({ coords: { speed: 32 } }));
-  await act(async () => fireEvent.click(screen.getByText('Engine')));
+  await settle();
   await act(async () =>
     fireEvent.keyDown(screen.getByRole('button', { name: 'Whistle' }), {
       key: ' ',
@@ -500,15 +501,15 @@ test.each(['pointerCancel', 'lostPointerCapture', 'pointerUp'] as const)(
       new DOMRect(20, 100, 100, 180)
     );
     vi.spyOn(grip, 'getBoundingClientRect').mockReturnValue(
-      new DOMRect(20, 230, 100, 60)
+      new DOMRect(20, 250, 100, 60)
     );
     const finger = { pointerId: 3, pointerType: 'touch', clientX: 25 };
-    fireEvent.pointerDown(grip, { ...finger, clientY: 245 });
+    fireEvent.pointerDown(grip, { ...finger, clientY: 265 });
     expect(capture).toHaveBeenCalledWith(3);
-    expect(throttle).toHaveValue('0');
+    expect(throttle).toHaveValue('-1');
     fireEvent.pointerDown(gate, { ...finger, pointerId: 4, clientY: 100 });
     fireEvent.pointerUp(gate, { ...finger, pointerId: 4 });
-    expect(throttle).toHaveValue('0');
+    expect(throttle).toHaveValue('-1');
     fireEvent.pointerMove(gate, { ...finger, clientX: 250, clientY: 165 });
     expect(throttle).toHaveValue('4');
     fireEvent.pointerMove(gate, { ...finger, clientX: 250, clientY: 40 });
@@ -523,7 +524,7 @@ test.each(['pointerCancel', 'lostPointerCapture', 'pointerUp'] as const)(
 
 test('expand and restore the locomotive without restarting the train', async () => {
   render(<App />);
-  await act(async () => fireEvent.click(screen.getByText('Engine')));
+  await settle();
   setThrottle(5);
   const expand = screen.getByRole('button', {
     name: 'Expand locomotive view',
@@ -545,4 +546,20 @@ test('expand and restore the locomotive without restarting the train', async () 
   expect(screen.getByLabelText('Throttle')).toHaveValue('5');
   expect(startEngine).toHaveBeenCalledOnce();
   expect(stop).not.toHaveBeenCalled();
+});
+
+test('leaving the landscape layout restores the cab controls', () => {
+  const layout = Object.assign(new EventTarget(), { matches: true });
+  vi.stubGlobal('matchMedia', (query: string) =>
+    query.includes('landscape')
+      ? layout
+      : Object.assign(new EventTarget(), { matches: false })
+  );
+  render(<App />);
+  const expand = screen.getByRole('button', { name: 'Expand locomotive view' });
+  fireEvent.click(expand);
+  expect(expand).toHaveAttribute('aria-expanded', 'true');
+  layout.matches = false;
+  act(() => layout.dispatchEvent(new Event('change')));
+  expect(expand).toHaveAttribute('aria-expanded', 'false');
 });

@@ -2,24 +2,31 @@ import { driverTurnsPerSecond } from '../drivers';
 import { useEffect, useRef, useState } from 'react';
 import { createScene, type Motion } from './drawTrain';
 
-export function RailWindow({ mph, powered, whistling, load }: Motion) {
+// The landscape cab layout in index.css, the only one with room to expand.
+const landscape = '(min-width: 550px) and (orientation: landscape)';
+
+export function RailWindow({ mph, whistling, load }: Motion) {
   const toggle = useRef<HTMLButtonElement>(null);
   const panorama = useRef<HTMLDivElement>(null);
   const [expanded, setExpanded] = useState(false);
   useEffect(() => {
     if (!expanded) return;
     const view = panorama.current;
-    // Frame the stack and front drivers on narrow screens.
-    if (view && view.scrollWidth > view.clientWidth * 2) {
-      view.scrollLeft = view.scrollWidth * 0.095;
-    }
+    const layout = window.matchMedia?.(landscape);
     function escape(event: KeyboardEvent) {
       if (event.key !== 'Escape') return;
       if (document.activeElement === view) toggle.current?.focus();
       setExpanded(false);
     }
+    function leave() {
+      if (!layout?.matches) setExpanded(false);
+    }
     document.addEventListener('keydown', escape);
-    return () => document.removeEventListener('keydown', escape);
+    layout?.addEventListener('change', leave);
+    return () => {
+      document.removeEventListener('keydown', escape);
+      layout?.removeEventListener('change', leave);
+    };
   }, [expanded]);
   const canvas = useRef<HTMLCanvasElement>(null);
   const update = useRef<(motion: Motion) => void>(undefined);
@@ -36,15 +43,14 @@ export function RailWindow({ mph, powered, whistling, load }: Motion) {
       frame = 0;
       if (!draw) return;
       const dt = Math.min(0.1, (now - last) / 1000);
-      const moving =
-        !reduced?.matches &&
-        (state.mph > 0 || state.powered || state.whistling);
+      // The engine always runs, so the plume animates unless motion is reduced.
+      const moving = !reduced?.matches;
       if (state.mph > 0 || dt >= 1 / 30 || !moving || !last) {
         if (moving && last) {
           turns += dt * driverTurnsPerSecond(state.mph);
           time += dt;
         }
-        draw(reduced?.matches ? { ...state, mph: 0 } : state, turns, time);
+        draw(moving ? state : { ...state, mph: 0 }, turns, time, !moving);
         last = moving ? now : 0;
       }
       if (moving) schedule();
@@ -55,7 +61,6 @@ export function RailWindow({ mph, powered, whistling, load }: Motion) {
     update.current = (motion) => {
       const changed =
         !state ||
-        state.powered !== motion.powered ||
         state.whistling !== motion.whistling ||
         state.load !== motion.load;
       state = motion;
@@ -75,8 +80,8 @@ export function RailWindow({ mph, powered, whistling, load }: Motion) {
     };
   }, []);
   useEffect(() => {
-    update.current?.({ mph, powered, whistling, load });
-  }, [mph, powered, whistling, load]);
+    update.current?.({ mph, whistling, load });
+  }, [mph, whistling, load]);
   return (
     <header className={expanded ? 'expanded' : undefined}>
       <h1 className="sr-only">Big Boy 4014</h1>
