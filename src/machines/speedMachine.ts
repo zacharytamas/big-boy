@@ -51,7 +51,7 @@ export const speedMachine = createMachine(
               send({ type: 'SET_SPEED', speed: position.coords.speed });
             }
           },
-          (_error) => {
+          () => {
             // TODO For now it seems reasonable to just do nothing if there is an
             // error: in that case the speed stays set as it was before: it's
             // effectively a no-op.

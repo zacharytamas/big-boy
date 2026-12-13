@@ -29,10 +29,20 @@ them to school every weekday morning with bells and whistles blaring the whole w
 
 ## Local development
 
-Run `yarn install --frozen-lockfile` with Yarn Classic. Then run `yarn start` and
-open [localhost:3000](http://localhost:3000).
+Use Node 22.22.3 and Yarn 1.22.22. If you use nvm, run `nvm use` in the
+repository root. Run `corepack enable` to use the project's Yarn version.
 
-Use `yarn test --watchAll=false` to run the tests once. They simulate GPS updates
-and audio playback. Check the actual sound on a phone before shipping audio changes.
+1. Run `yarn install --frozen-lockfile`.
+2. Run `yarn start` and open [localhost:3000](http://localhost:3000).
 
-Run `yarn build` to create the production site in `build/`.
+## Checks
+
+GitHub Actions runs these checks on every pull request and every push to `main`.
+
+- `yarn test` runs Vitest once. Use `yarn test:watch` during development.
+- `yarn lint` checks the app and tests with ESLint.
+- `yarn build` runs `yarn typecheck` and builds the site in `dist/`. Run
+  `yarn preview` to serve that build locally.
+
+The tests simulate GPS updates and audio playback. Check the actual sound on a
+phone before shipping audio changes.

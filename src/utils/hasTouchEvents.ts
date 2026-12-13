@@ -6,6 +6,8 @@
 const hasTouchEvents = (): boolean =>
   'ontouchstart' in window ||
   navigator.maxTouchPoints > 0 ||
-  (navigator as any).msMaxTouchPoints > 0;
+  ('msMaxTouchPoints' in navigator &&
+    typeof navigator.msMaxTouchPoints === 'number' &&
+    navigator.msMaxTouchPoints > 0);
 
 export default hasTouchEvents;
