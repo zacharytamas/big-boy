@@ -100,24 +100,13 @@ test('switching the bell off disables looping for the active ring', () => {
   );
 });
 
-test.each([
-  { input: 'mouse', press: fireEvent.mouseDown, release: fireEvent.mouseUp },
-  { input: 'touch', press: fireEvent.touchStart, release: fireEvent.touchEnd },
-])(
-  'holding the whistle loops the sound until release ($input)',
-  ({ input, press, release }) => {
-    if (input === 'mouse') {
-      const touch = Object.getOwnPropertyDescriptor(window, 'ontouchstart');
-      if (touch) {
-        Reflect.deleteProperty(window, 'ontouchstart');
-        onTestFinished(() => {
-          Object.defineProperty(window, 'ontouchstart', touch);
-        });
-      }
-    }
+test.each(['mouse', 'touch', 'pen'])(
+  'holding the whistle loops the sound until release (%s)',
+  (pointerType) => {
+    const pointer = { pointerId: 1, pointerType, button: 0 };
     render(<App />);
     const whistle = screen.getByText('WHISTLE');
-    press(whistle);
+    fireEvent.pointerDown(whistle, pointer);
     expect(Howl.prototype.play).toHaveBeenCalledWith('loopStart');
     const [, finishIntro] = vi.mocked(Howl.prototype.once).mock.calls[0];
     expect(Howl.prototype.once).toHaveBeenCalledWith(
@@ -128,7 +117,7 @@ test.each([
     vi.mocked(Howl.prototype.play).mockReturnValue(8);
     (finishIntro as HowlCallback)(7);
     expect(Howl.prototype.play).toHaveBeenCalledWith('loop');
-    release(whistle);
+    fireEvent.pointerUp(whistle, pointer);
     expect(Howl.prototype.stop).toHaveBeenCalledWith(8);
     expect(Howl.prototype.play).toHaveBeenLastCalledWith('loopEnd');
   }
@@ -214,9 +203,9 @@ test('an old engine fade cannot stop restarted playback', () => {
 test('a short whistle tap cannot start a delayed loop after release', () => {
   render(<App />);
   const whistle = screen.getByText('WHISTLE');
-  fireEvent.touchStart(whistle);
+  fireEvent.pointerDown(whistle, { pointerId: 1, pointerType: 'touch' });
   const [, finish] = vi.mocked(Howl.prototype.once).mock.calls[0];
-  fireEvent.touchEnd(whistle);
+  fireEvent.pointerUp(whistle, { pointerId: 1, pointerType: 'touch' });
   (finish as HowlCallback)(7);
   expect(Howl.prototype.play).not.toHaveBeenCalledWith('loop');
   expect(Howl.prototype.stop).toHaveBeenCalledWith(7);
@@ -266,4 +255,82 @@ test('turning off during audio startup cancels the pending loop without fading i
   (started as HowlCallback)(7);
   expect(Howl.prototype.stop).toHaveBeenCalledWith(7);
   expect(Howl.prototype.fade).not.toHaveBeenCalled();
+});
+
+test('controls expose their names and toggle states', () => {
+  mockGeolocation();
+  render(<App />);
+  for (const name of ['Engine', 'Bell', 'Automatic speed']) {
+    const button = screen.getByRole('button', { name, pressed: false });
+    fireEvent.click(button);
+    expect(button).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(button);
+    expect(button).toHaveAttribute('aria-pressed', 'false');
+  }
+  fireEvent.click(screen.getByRole('button', { name: 'Increase speed' }));
+  expect(screen.getByText('1 mph')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Decrease speed' }));
+  expect(screen.getByText('0 mph')).toBeInTheDocument();
+});
+
+test.each(['Enter', ' '])(
+  'holding %j sounds the whistle once until keyup',
+  (key) => {
+    render(<App />);
+    const whistle = screen.getByRole('button', { name: 'Whistle' });
+    fireEvent.keyDown(whistle, { key });
+    fireEvent.keyDown(whistle, { key, repeat: true });
+    expect(Howl.prototype.play).toHaveBeenCalledTimes(1);
+    expect(whistle).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.keyUp(whistle, { key });
+    expect(Howl.prototype.play).toHaveBeenLastCalledWith('loopEnd');
+    expect(whistle).toHaveAttribute('aria-pressed', 'false');
+  }
+);
+
+test.each(['pointerCancel', 'lostPointerCapture'] as const)(
+  'whistle stops on %s only for the held pointer',
+  (event) => {
+    render(<App />);
+    const whistle = screen.getByText('WHISTLE');
+    fireEvent.pointerDown(whistle, { pointerId: 1, button: 2 });
+    expect(Howl.prototype.play).not.toHaveBeenCalled();
+    fireEvent.pointerDown(whistle, { pointerId: 1 });
+    fireEvent.pointerDown(whistle, { pointerId: 3 });
+    fireEvent.pointerUp(whistle, { pointerId: 3 });
+    expect(Howl.prototype.play).toHaveBeenLastCalledWith('loopStart');
+    fireEvent[event](whistle, { pointerId: 1 });
+    expect(Howl.prototype.play).toHaveBeenLastCalledWith('loopEnd');
+  }
+);
+
+test('leaving the window releases a held whistle', () => {
+  render(<App />);
+  fireEvent.pointerDown(screen.getByText('WHISTLE'), { pointerId: 1 });
+  fireEvent.blur(window);
+  expect(Howl.prototype.play).toHaveBeenLastCalledWith('loopEnd');
+});
+
+test('a click without a pointer or key plays one short whistle', () => {
+  render(<App />);
+  const whistle = screen.getByRole('button', { name: 'Whistle' });
+  fireEvent.click(whistle);
+  expect(Howl.prototype.play).toHaveBeenCalledWith('loopStart');
+  expect(Howl.prototype.play).toHaveBeenLastCalledWith('loopEnd');
+  expect(whistle).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('tabbing away releases the keyboard whistle', () => {
+  render(<App />);
+  const whistle = screen.getByRole('button', { name: 'Whistle' });
+  fireEvent.keyDown(whistle, { key: 'Enter' });
+  fireEvent.blur(whistle);
+  expect(Howl.prototype.play).toHaveBeenLastCalledWith('loopEnd');
+});
+
+test('hiding the page releases a held whistle', () => {
+  render(<App />);
+  fireEvent.pointerDown(screen.getByText('WHISTLE'), { pointerId: 1 });
+  fireEvent(window, new Event('pagehide'));
+  expect(Howl.prototype.play).toHaveBeenLastCalledWith('loopEnd');
 });

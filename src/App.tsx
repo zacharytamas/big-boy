@@ -26,7 +26,7 @@ function App() {
   useChuffing(engineOn && moving ? mph : null);
 
   return (
-    <div className="mx-auto max-w-xl">
+    <main aria-label="Big Boy" className="mx-auto max-w-xl">
       <div className="p-4">
         <div className="flex flex-col space-y-4">
           <SpeedControlPanel
@@ -73,7 +73,7 @@ function App() {
           />
         </div>
       </div>
-    </div>
+    </main>
   );
 }
 
