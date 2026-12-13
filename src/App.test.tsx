@@ -16,12 +16,6 @@ const advance = vi.fn(),
   stop = vi.fn(),
   release = vi.fn(),
   pressure = vi.fn();
-const bailSource = {
-  start: vi.fn(),
-  stop: vi.fn(),
-  connect: vi.fn(),
-  onended: null as (() => void) | null,
-};
 const fetchSample = vi.fn(async () => new Response(new ArrayBuffer(1)));
 
 beforeEach(() => {
@@ -33,18 +27,13 @@ beforeEach(() => {
       state = 'running';
       decodeAudioData = async () => ({});
       close = vi.fn();
-      createBufferSource = () => bailSource;
     }
   );
   onTestFinished(() => {
     vi.unstubAllGlobals();
   });
   vi.mocked(createMixer).mockImplementation(
-    (ctx) =>
-      ({
-        ctx,
-        gain: () => ({ gain: { setTargetAtTime: vi.fn() } }),
-      }) as unknown as ReturnType<typeof createMixer>
+    (ctx) => ({ ctx }) as ReturnType<typeof createMixer>
   );
   vi.mocked(startEngine).mockReturnValue({ advance, stop });
   vi.mocked(pullWhistle).mockReturnValue({ release, pressure });
@@ -330,23 +319,10 @@ test('a failed sample can be retried', async () => {
   expect(screen.queryByRole('alert')).toBeNull();
 });
 
-test('bail off can end naturally or be stopped independently', async () => {
-  render(<App />);
-  const button = screen.getByRole('button', { name: 'Bail off' });
-  await act(async () => fireEvent.click(button));
-  expect(bailSource.start).toHaveBeenCalledOnce();
-  act(() => bailSource.onended?.());
-  expect(button).toHaveAttribute('aria-pressed', 'false');
-  await act(async () => fireEvent.click(button));
-  fireEvent.click(button);
-  expect(bailSource.stop).toHaveBeenCalledOnce();
-  expect(startEngine).not.toHaveBeenCalled();
-});
-
 test('controls expose their names and toggle states', () => {
   mockGeolocation();
   render(<App />);
-  for (const name of ['Engine', 'Bell', 'Bail off']) {
+  for (const name of ['Engine', 'Bell']) {
     const button = screen.getByRole('button', { name, pressed: false });
     fireEvent.click(button);
     expect(button).toHaveAttribute('aria-pressed', 'true');
