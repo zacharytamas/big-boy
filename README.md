@@ -34,8 +34,13 @@ control power. Speed builds gradually, settling at up to 60 mph. Pull back
 to **Coast** to roll without exhaust, or pull all the way down to **Brake**.
 A focused throttle also works with the arrow keys, Home and End.
 
-Select **GPS** to follow the car. The lever now controls engine load only.
-Returning to **Manual** starts in coast at the last speed, capped at 60 mph.
+Tap the expand icon on the locomotive window to fill the cab with the train.
+Swipe sideways to see more of the locomotive and tender. Tap the restore icon
+or press Escape to return to the controls. The engine keeps running throughout.
+
+Tap **GPS** beside the bell to follow the car. While the button is lit, the
+lever controls engine load only. Tap **GPS** again to return to manual control
+and coast at the last speed, capped at 60 mph.
 
 Manual speed and GPS both drive the same Web Audio
 engine. At rest you hear the oil fire and the turbine starting up. Starting

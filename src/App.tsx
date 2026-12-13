@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { useMachine } from '@xstate/react';
 import { Kaboom } from './components/Kaboom';
 import { CabButton } from './components/CabButton';
+import { RailWindow } from './components/RailWindow';
 import { Gauge } from './components/Gauge';
 import { Throttle } from './components/Throttle';
 import WhistleButton from './components/WhistleButton';
@@ -111,31 +112,13 @@ function Cab({ train, explode }: { train: Train; explode(): void }) {
   return (
     <main aria-label="Big Boy" className="cab">
       <div className="panel">
-        <header>
-          <span>U. P.</span>
-          <h1>
-            <span className="sr-only">Big Boy </span>4014
-          </h1>
-          <span>R. R.</span>
-        </header>
+        <RailWindow
+          mph={mph ?? 0}
+          powered={powered}
+          load={load}
+          whistling={whistle.active}
+        />
         <Gauge value={mph} />
-        <div className="modes" role="group" aria-label="Speed control">
-          <button
-            type="button"
-            aria-pressed={!gps}
-            onClick={() => send({ type: 'START_STATIC' })}
-          >
-            Manual
-          </button>
-          <button
-            type="button"
-            aria-label="Automatic speed"
-            aria-pressed={gps}
-            onClick={() => send({ type: 'START_AUTO' })}
-          >
-            GPS
-          </button>
-        </div>
         <Throttle
           gps={gps}
           value={gps ? gpsLoad : notch}
@@ -145,10 +128,6 @@ function Cab({ train, explode }: { train: Train; explode(): void }) {
         />
         <section className="steam" aria-label="Simulated boiler pressure">
           <Gauge boiler value={steam} />
-          <span>Boiler</span>
-          <span className="setting" aria-hidden="true">
-            {steam} PSI
-          </span>
         </section>
         <WhistleButton
           sounding={whistle.active}
@@ -185,6 +164,12 @@ function Cab({ train, explode }: { train: Train; explode(): void }) {
             active={ringing}
             status={ringing ? 'Ringing' : 'Not Ringing'}
             onClick={() => sendBell({ type: ringing ? 'STOP' : 'RING' })}
+          />
+          <CabButton
+            name="GPS"
+            active={gps}
+            status={gps ? 'Following GPS speed' : 'Manual speed'}
+            onClick={() => send({ type: gps ? 'START_STATIC' : 'START_AUTO' })}
           />
         </footer>
         <i className="bolt" />
