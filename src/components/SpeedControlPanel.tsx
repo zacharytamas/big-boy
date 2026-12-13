@@ -12,14 +12,17 @@ interface SpeedControlPanelProps {
 
 const SpeedButton = ({
   children,
+  label,
   onClick,
-}: PropsWithChildren<{ onClick: () => void }>) => (
-  <div
-    className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-sm border bg-gray-200 text-2xl font-bold select-none"
+}: PropsWithChildren<{ label: string; onClick: () => void }>) => (
+  <button
+    type="button"
+    aria-label={label}
+    className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-sm border bg-gray-200 text-2xl font-bold select-none"
     onClick={onClick}
   >
     {children}
-  </div>
+  </button>
 );
 
 /**
@@ -35,12 +38,16 @@ export default function SpeedControlPanel({
   const { mph } = speedMachine.context;
 
   return (
-    <div className="flex items-center rounded-lg border-4 border-black p-4 text-2xl">
-      <div className="flex flex-1 items-center space-x-2 font-bold">
-        <div
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border-4 border-black p-3 text-2xl min-[400px]:p-4">
+      <div className="flex items-center gap-2 font-bold">
+        <button
+          type="button"
+          title="Automatic speed"
+          aria-label="Automatic speed"
+          aria-pressed={speedMachine.matches('auto')}
           onClick={toggleAuto}
           className={cn(
-            'flex h-10 w-10 cursor-pointer items-center justify-center rounded-sm border',
+            'flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-sm border',
             {
               'bg-gray-500': speedMachine.matches('static'),
               'bg-blue-700': speedMachine.matches('auto'),
@@ -48,18 +55,25 @@ export default function SpeedControlPanel({
           )}
         >
           ✨
-        </div>
-        <div>SPEED</div>
+        </button>
+        <div className="text-lg min-[400px]:text-2xl">SPEED</div>
       </div>
-      <div className="flex flex-1 items-center space-x-2">
+      <div className="flex items-center justify-between gap-2 max-[360px]:has-[button]:w-full">
         {speedMachine.can({ type: 'MANUAL_SPEED_DECREASE' }) ? (
-          <SpeedButton onClick={decreaseSpeed}>-</SpeedButton>
+          <SpeedButton label="Decrease speed" onClick={decreaseSpeed}>
+            -
+          </SpeedButton>
         ) : null}
-        <div className="text-lg">
+        <div
+          aria-live={speedMachine.matches('auto') ? 'off' : 'polite'}
+          className="text-lg tabular-nums"
+        >
           {mph === null ? '—' : Math.floor(mph)} mph
         </div>
         {speedMachine.can({ type: 'MANUAL_SPEED_INCREASE' }) ? (
-          <SpeedButton onClick={increaseSpeed}>+</SpeedButton>
+          <SpeedButton label="Increase speed" onClick={increaseSpeed}>
+            +
+          </SpeedButton>
         ) : null}
       </div>
     </div>

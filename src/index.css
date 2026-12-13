@@ -7,10 +7,20 @@
   --color-blue-700: #1d4ed8;
   --color-green-100: #dcfce7;
   --color-green-500: #22c55e;
-  --color-red-500: #ef4444;
 }
 
 @layer base {
+  button {
+    touch-action: manipulation;
+    -webkit-touch-callout: none;
+    user-select: none;
+  }
+
+  button:focus-visible {
+    outline: 3px solid var(--color-blue-700);
+    outline-offset: 3px;
+  }
+
   * {
     border-color: var(--color-gray-200);
   }
