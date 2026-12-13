@@ -4,18 +4,18 @@ import { whistleSound } from '../sound/whistle';
 
 const soundWhistle = fromCallback(() => {
   const loopStartId = whistleSound.play('loopStart');
-  let loopId: number;
+  let activeId = loopStartId;
+  let released = false;
 
-  whistleSound.once(
-    'end',
-    () => {
-      loopId = whistleSound.play('loop');
-    },
-    loopStartId
-  );
+  const startLoop = () => {
+    if (!released) activeId = whistleSound.play('loop');
+  };
+  whistleSound.once('end', startLoop, loopStartId);
 
   return () => {
-    whistleSound.stop(loopId).play('loopEnd');
+    released = true;
+    whistleSound.off('end', startLoop, loopStartId);
+    whistleSound.stop(activeId).play('loopEnd');
   };
 });
 

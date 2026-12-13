@@ -1,8 +1,7 @@
 # TODOs
 
-- [ ] Support lower speeds and actually allow the engine sound to come to a full
-  stop. Currently it sounds kind of ridiculous when you come to a stop in traffic and
-  the engine is still chuffing along.
+- [ ] Improve the chuffing sound at low speeds. The engine now idles silently
+  at 0 mph.
 - [ ] _Possibly:_ Allow the bell to come on automatically at low speeds and turn off
   automatically when a certain speed is reached again. This is is similar to how an
   actual train engine would work (though usually the bell is for alerting pedestrians

@@ -1,62 +1,83 @@
 import { assign, createMachine, fromCallback } from 'xstate';
 
-/**
- * The speed is denominated in meters per second but is shown to the user in MPH.
- * When the user adjusts the speed manually, they expect to adjust according to the
- * unit they are seeing so this ratio allows us to adjust the underlying value
- * accordingly.
- */
-const MILES_PER_HOUR_IN_METERS_PER_SECOND = 0.44704;
-/** The default speed of the locomotive in meters per second. This is about 45 MPH. */
-const DEFAULT_SPEED = 20.5;
+const METERS_PER_SECOND_PER_MPH = 0.44704;
 
 const watchSpeed = fromCallback(({ sendBack }) => {
-  const watchId = navigator.geolocation.watchPosition(
-    ({ coords }) => {
-      if (coords.speed) {
-        sendBack({ type: 'SET_SPEED', speed: coords.speed });
-      }
-    },
-    null,
-    { enableHighAccuracy: true }
-  );
+  const failed = (error?: GeolocationPositionError) => {
+    sendBack({ type: 'GPS_FAILED', denied: error?.code === 1 });
+  };
 
-  return () => navigator.geolocation.clearWatch(watchId);
+  try {
+    const gps = navigator.geolocation;
+    if (!gps) {
+      failed();
+      return;
+    }
+    const watchId = gps.watchPosition(
+      ({ coords: { speed } }) => {
+        const mph =
+          speed !== null && Number.isFinite(speed) && speed >= 0
+            ? speed / METERS_PER_SECOND_PER_MPH
+            : null;
+        sendBack({ type: 'SET_SPEED', mph });
+      },
+      failed,
+      { enableHighAccuracy: true }
+    );
+
+    return () => gps.clearWatch(watchId);
+  } catch {
+    failed();
+  }
 });
 
 export const speedMachine = createMachine({
   types: {} as {
-    context: { speed: number };
+    context: { mph: number | null; error: string | null };
     events:
       | { type: 'START_AUTO' }
       | { type: 'START_STATIC' }
-      | { type: 'SET_SPEED'; speed: number }
+      | { type: 'SET_SPEED'; mph: number | null }
+      | { type: 'GPS_FAILED'; denied: boolean }
       | { type: 'MANUAL_SPEED_INCREASE' }
       | { type: 'MANUAL_SPEED_DECREASE' };
   },
   id: 'speed',
   initial: 'static',
-  context: { speed: DEFAULT_SPEED },
-  on: { START_AUTO: '.auto', START_STATIC: '.static' },
+  context: { mph: 45, error: null },
   states: {
     auto: {
+      entry: assign({ mph: null, error: null }),
       invoke: { src: watchSpeed },
       on: {
-        SET_SPEED: { actions: assign({ speed: ({ event }) => event.speed }) },
+        SET_SPEED: { actions: assign({ mph: ({ event }) => event.mph }) },
+        START_STATIC: {
+          target: 'static',
+          actions: assign({
+            mph: ({ context }) => Math.floor(context.mph ?? 0),
+          }),
+        },
+        GPS_FAILED: {
+          target: 'static',
+          actions: assign({
+            mph: 0,
+            error: ({ event }) =>
+              event.denied
+                ? 'Location access denied. Using manual speed.'
+                : 'GPS unavailable. Using manual speed.',
+          }),
+        },
       },
     },
     static: {
       on: {
+        START_AUTO: 'auto',
         MANUAL_SPEED_INCREASE: {
-          actions: assign({
-            speed: ({ context }) =>
-              context.speed + MILES_PER_HOUR_IN_METERS_PER_SECOND,
-          }),
+          actions: assign({ mph: ({ context }) => (context.mph ?? 0) + 1 }),
         },
         MANUAL_SPEED_DECREASE: {
           actions: assign({
-            speed: ({ context }) =>
-              context.speed - MILES_PER_HOUR_IN_METERS_PER_SECOND,
+            mph: ({ context }) => Math.max(0, (context.mph ?? 0) - 1),
           }),
         },
       },

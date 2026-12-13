@@ -7,6 +7,12 @@ vi.mock('howler');
 
 beforeEach(() => {
   vi.mocked(Howl.prototype.play).mockReturnValue(7);
+  vi.mocked(Howl.prototype.playing).mockImplementation(
+    (id) => id !== undefined
+  );
+  vi.mocked(Howl.prototype.volume as (id: number) => number).mockReturnValue(
+    0.7
+  );
   vi.mocked(Howl.prototype.loop).mockReturnThis();
   vi.mocked(Howl.prototype.fade).mockReturnThis();
   vi.mocked(Howl.prototype.stop).mockReturnThis();
@@ -69,7 +75,6 @@ test('the engine starts playback and fades out when switched off', () => {
   fireEvent.click(screen.getByText('Engine'));
   expect(screen.getByText('Running')).toBeInTheDocument();
   expect(Howl.prototype.play).toHaveBeenCalledTimes(1);
-  vi.mocked(Howl.prototype.playing).mockReturnValue(true);
   fireEvent.click(screen.getByText('Engine'));
   expect(screen.getByText('Not Running')).toBeInTheDocument();
   expect(Howl.prototype.fade).toHaveBeenLastCalledWith(
@@ -88,6 +93,11 @@ test('switching the bell off disables looping for the active ring', () => {
   fireEvent.click(screen.getByText('Bell'));
   expect(screen.getByText('Not Ringing')).toBeInTheDocument();
   expect(Howl.prototype.loop).toHaveBeenCalledWith(false, 7);
+  expect(Howl.prototype.once).toHaveBeenCalledWith(
+    'fade',
+    expect.any(Function),
+    7
+  );
 });
 
 test.each([
@@ -134,6 +144,7 @@ test('GPS stops chuffing at zero and resumes when the car moves', () => {
   expect(Howl.prototype.play).toHaveBeenCalledTimes(1);
   act(() => update({ coords: { speed: 0 } }));
   expect(screen.getByText('0 mph')).toBeInTheDocument();
+  expect(screen.getByText('Idling')).toBeInTheDocument();
   expect(Howl.prototype.fade).toHaveBeenLastCalledWith(
     expect.any(Number),
     0,
@@ -152,6 +163,7 @@ test('manual speed bottoms out at zero and stays quiet until increased', () => {
   expect(Howl.prototype.play).not.toHaveBeenCalled();
   fireEvent.click(minus);
   expect(screen.getByText('0 mph')).toBeInTheDocument();
+  expect(screen.getByText('Idling')).toBeInTheDocument();
   fireEvent.click(screen.getByText('+'));
   expect(screen.getByText('1 mph')).toBeInTheDocument();
   expect(Howl.prototype.play).toHaveBeenCalledTimes(1);
@@ -164,6 +176,7 @@ test('GPS permission denial returns to manual control and retry clears the messa
   const [, fail] = watchPosition.mock.calls[0];
   act(() => fail({ code: 1 }));
   expect(screen.getByRole('status')).toHaveTextContent(/denied/i);
+  expect(screen.getByText('0 mph')).toBeInTheDocument();
   expect(clearWatch).toHaveBeenCalledWith(42);
   fireEvent.click(screen.getByText('+'));
   fireEvent.click(screen.getByText('✨'));
@@ -189,7 +202,6 @@ test('an old engine fade cannot stop restarted playback', () => {
   render(<App />);
   const toggle = screen.getByText('Engine');
   fireEvent.click(toggle);
-  vi.mocked(Howl.prototype.playing).mockReturnValue(true);
   fireEvent.click(toggle);
   const [, finish] = vi.mocked(Howl.prototype.once).mock.calls[0];
   vi.mocked(Howl.prototype.play).mockReturnValue(8);
@@ -212,8 +224,46 @@ test('a short whistle tap cannot start a delayed loop after release', () => {
 });
 
 test('changing speed during engine startup does not create another loop', () => {
+  vi.mocked(Howl.prototype.playing).mockReturnValue(false);
   render(<App />);
   fireEvent.click(screen.getByText('Engine'));
   fireEvent.click(screen.getByText('+'));
   expect(Howl.prototype.play).toHaveBeenCalledTimes(1);
+  const [, started] = vi.mocked(Howl.prototype.once).mock.calls[0];
+  (started as HowlCallback)(7);
+  expect(Howl.prototype.rate).toHaveBeenCalledWith(46 / 47, 7);
+  expect(Howl.prototype.fade).toHaveBeenCalledWith(0, 0.7, 250, 7);
+});
+
+test('manual controls remain available without a geolocation API', () => {
+  render(<App />);
+  fireEvent.click(screen.getByText('✨'));
+  expect(screen.getByRole('status')).toHaveTextContent(/GPS unavailable/i);
+  fireEvent.click(screen.getByText('+'));
+  expect(screen.getByText('1 mph')).toBeInTheDocument();
+});
+
+test('manual controls remain available if GPS registration throws', () => {
+  const { watchPosition } = mockGeolocation();
+  watchPosition.mockImplementation(() => {
+    throw new Error('GPS unavailable');
+  });
+  render(<App />);
+  fireEvent.click(screen.getByText('✨'));
+  expect(screen.getByRole('status')).toHaveTextContent(/GPS unavailable/i);
+  expect(screen.getByText('+')).toBeInTheDocument();
+});
+
+test('turning off during audio startup cancels the pending loop without fading it in', () => {
+  vi.mocked(Howl.prototype.playing).mockReturnValue(false);
+  render(<App />);
+  const toggle = screen.getByText('Engine');
+  fireEvent.click(toggle);
+  fireEvent.click(toggle);
+  expect(Howl.prototype.fade).not.toHaveBeenCalled();
+  const [event, started, id] = vi.mocked(Howl.prototype.once).mock.calls[0];
+  expect([event, id]).toEqual(['play', 7]);
+  (started as HowlCallback)(7);
+  expect(Howl.prototype.stop).toHaveBeenCalledWith(7);
+  expect(Howl.prototype.fade).not.toHaveBeenCalled();
 });

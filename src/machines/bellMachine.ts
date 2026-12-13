@@ -10,7 +10,7 @@ const ringBell = fromCallback(() => {
     bellSound
       .loop(false, id)
       .fade(1, 0, remaining * 1000, id)
-      .once('fade', () => bellSound.stop(id));
+      .once('fade', () => bellSound.stop(id), id);
   };
 });
 
