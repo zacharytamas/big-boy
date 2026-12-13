@@ -1,10 +1,10 @@
 import cn from 'classnames';
 import { PropsWithChildren } from 'react';
-import { StateFrom } from 'xstate';
+import { SnapshotFrom } from 'xstate';
 import { speedMachine } from '../machines/speedMachine';
 
 interface SpeedControlPanelProps {
-  speedMachine: StateFrom<typeof speedMachine>;
+  speedMachine: SnapshotFrom<typeof speedMachine>;
   increaseSpeed: () => void;
   decreaseSpeed: () => void;
   toggleAuto: () => void;
@@ -34,8 +34,6 @@ export default function SpeedControlPanel({
 }: SpeedControlPanelProps) {
   const speedInMPH = Math.floor(speedMachine.context.speed * 2.237);
 
-  // TODO Re-add automatic speed adjustments.
-
   return (
     <div className="flex items-center rounded-lg border-4 border-black p-4 text-2xl">
       <div className="flex flex-1 items-center space-x-2 font-bold">
@@ -54,11 +52,11 @@ export default function SpeedControlPanel({
         <div>SPEED</div>
       </div>
       <div className="flex flex-1 items-center space-x-2">
-        {speedMachine.can('MANUAL_SPEED_DECREASE') ? (
+        {speedMachine.can({ type: 'MANUAL_SPEED_DECREASE' }) ? (
           <SpeedButton onClick={decreaseSpeed}>-</SpeedButton>
         ) : null}
         <div className="text-lg">{speedInMPH} mph</div>
-        {speedMachine.can('MANUAL_SPEED_INCREASE') ? (
+        {speedMachine.can({ type: 'MANUAL_SPEED_INCREASE' }) ? (
           <SpeedButton onClick={increaseSpeed}>+</SpeedButton>
         ) : null}
       </div>

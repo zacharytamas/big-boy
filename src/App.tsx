@@ -18,13 +18,13 @@ function App() {
   const [bell, sendBellMachine] = useMachine(bellMachine);
   const bellIsRinging = bell.matches('ringing');
 
-  const [speedMachine_, sendSpeedMachine] = useMachine(speedMachine);
+  const [speed, sendSpeedMachine] = useMachine(speedMachine);
 
-  const [whistleMachine_, sendWhistleMachine] = useMachine(whistleMachine);
+  const [whistle, sendWhistleMachine] = useMachine(whistleMachine);
 
   useEffect(() => {
-    chuffing.setSpeed(speedMachine_.context.speed);
-  }, [speedMachine_.context.speed, chuffing]);
+    chuffing.setSpeed(speed.context.speed);
+  }, [speed.context.speed, chuffing]);
 
   useEffect(() => {
     if (engineOn) {
@@ -39,13 +39,17 @@ function App() {
       <div className="p-4">
         <div className="flex flex-col space-y-4">
           <SpeedControlPanel
-            speedMachine={speedMachine_}
-            decreaseSpeed={() => sendSpeedMachine('MANUAL_SPEED_DECREASE')}
-            increaseSpeed={() => sendSpeedMachine('MANUAL_SPEED_INCREASE')}
+            speedMachine={speed}
+            decreaseSpeed={() =>
+              sendSpeedMachine({ type: 'MANUAL_SPEED_DECREASE' })
+            }
+            increaseSpeed={() =>
+              sendSpeedMachine({ type: 'MANUAL_SPEED_INCREASE' })
+            }
             toggleAuto={() => {
-              sendSpeedMachine(
-                speedMachine_.matches('auto') ? 'START_STATIC' : 'START_AUTO'
-              );
+              sendSpeedMachine({
+                type: speed.matches('auto') ? 'START_STATIC' : 'START_AUTO',
+              });
             }}
           />
 
@@ -59,14 +63,14 @@ function App() {
           <BellButton
             ringing={bellIsRinging}
             toggleRinging={() => {
-              sendBellMachine(bellIsRinging ? `STOP` : `RING`);
+              sendBellMachine({ type: bellIsRinging ? 'STOP' : 'RING' });
             }}
           />
 
           <WhistleButton
-            sounding={whistleMachine_.matches('sounding')}
-            startSounding={() => sendWhistleMachine('START')}
-            stopSounding={() => sendWhistleMachine('STOP')}
+            sounding={whistle.matches('sounding')}
+            startSounding={() => sendWhistleMachine({ type: 'START' })}
+            stopSounding={() => sendWhistleMachine({ type: 'STOP' })}
           />
         </div>
       </div>
