@@ -21,7 +21,7 @@ actually happening in my car.
 
 This project is my attempt at making a reasonably high-quality attempt at this idea
 in an attempt to experiment with new APIs I've not used before
-(`navigator.geoLocation`), UI composition with [finite state machines](https://xstate.js.org/), [WebAudio API](https://developer.mozilla.org/en-US/docs/Web/API/Web_Audio_API),
+(`navigator.geolocation`), UI composition with [finite state machines](https://xstate.js.org/), [WebAudio API](https://developer.mozilla.org/en-US/docs/Web/API/Web_Audio_API),
 audio editing, etc.
 
 **But mostly my stakeholders are my two train-loving twin boys who now make me drive
@@ -29,36 +29,70 @@ them to school every weekday morning with bells and whistles blaring the whole w
 
 ## Playing the locomotive
 
-Tap **Engine** to start, then slide the red throttle up. The eight notches
-control power. Speed builds gradually, settling at up to 60 mph. Pull back
-to **Coast** to roll without exhaust, or pull all the way down to **Brake**.
-A focused throttle also works with the arrow keys, Home and End.
+### Getting rolling
 
-Tap the expand icon on the locomotive window to fill the cab with the train.
-Swipe sideways to see more of the locomotive and tender. Tap the restore icon
-or press Escape to return to the controls. The engine keeps running throughout.
+Tap **Engine** to start, then slide the red **Throttle** up through eight
+notches. Speed builds gradually, reaching 60 mph at **Notch 8**. Pull back to
+**Coast** to roll without exhaust, or all the way down to **Brake** to stop.
+Turning off the engine while moving lets the train coast to a halt.
 
-Tap **GPS** beside the bell to follow the car. While the button is lit, the
-lever controls engine load only. Tap **GPS** again to return to manual control
-and coast at the last speed, capped at 60 mph.
+Tap the track to jump to a notch, or drag the handle. The lever follows your
+finger even if it drifts sideways. With the throttle focused, use the arrow
+keys, Home, or End.
 
-Manual speed and GPS both drive the same Web Audio
-engine. At rest you hear the oil fire and the turbine starting up. Starting
-while moving skips straight to the running turbine. The engine idles below
-1 mph or when GPS speed is unavailable. The sound tops out at 60 mph while
-the digital readout continues to show the actual GPS speed.
+### Watching the train
 
-The exhaust uses four recorded strokes with six lengths each, played in
-tight pairs at their original pitch. Above 30 mph the tails shorten.
-Above 45 mph the bass gradually eases off (Mix B). Rail joints follow
-distance traveled.
+Big Boy's 68-inch driving wheels, connecting rods, and passing scenery move
+with your speed. Start the engine to light the headlamp and cab. Watch the
+smoke trail farther behind the stack as you pick up speed.
 
-- Hold **Whistle** and pull down for more steam. With a keyboard, hold
-  Space or Enter and adjust the valve with the arrow keys. The boiler
-  gauge shows simulated pressure and dips while the whistle sounds.
+Tap the expand icon to fill the cab with the train. Swipe sideways to see
+the tender. Tap the restore icon or press Escape to return to the controls
+without interrupting the engine. The animation respects reduced-motion settings.
 
-Sounds load on first use. Releasing the whistle or stopping the engine while
-it loads cancels that playback.
+### Whistle and bell
+
+Hold **Whistle** and pull down for more steam or push up for less. Listen for
+the change in tone and watch the pressure gauge dip as a white plume rises.
+With a keyboard, hold Space or Enter and adjust the valve with the arrow keys.
+Tap **Bell** to start ringing and tap again to let the last ring fade out.
+
+### Riding along with GPS
+
+Tap **GPS** beside **Bell** to follow the car's speed. While the button is lit,
+the lever controls **Engine load** and the car sets the pace. Tap **GPS** again
+to return to manual control and coast from the last speed, capped at 60 mph.
+
+If location access is denied or tracking fails, the cab returns to manual
+control. If GPS is connected but has no speed reading, the engine idles.
+
+### Blowing the boiler
+
+In manual mode, push the throttle to **Notch 8** and wait for **60 mph**.
+When the cab dares you to **Hold whistle!**, hold it for five uninterrupted
+seconds. The warning beeps get faster over the last three seconds, then the
+whole cab goes up in a loud blast. Tap **Fix the train!** to play again.
+
+Changed your mind? Release the whistle, ease off the throttle, stop the
+engine, or switch to GPS to cancel the countdown. The boiler can't blow in
+GPS mode, even at highway speed.
+
+### Dynamic sound
+
+Manual and GPS modes share the same Web Audio engine. At rest you hear the
+oil fire and the turbine spinning up. Starting while moving skips straight
+to the running turbine. The engine idles below 1 mph. The sound tops out at
+60 mph while the digital readout continues to show the actual GPS speed.
+
+Four recorded exhaust strokes, each available in six lengths, play in tight
+pairs at their original pitch. The rhythm follows the driving wheels. Above
+30 mph the tails shorten, and above 45 mph the bass eases off so you can
+still hear the rolling rumble and rod knocks. Rail joints clank according
+to distance traveled.
+
+The engine and whistle load on first use. Stopping the engine or releasing
+the whistle during loading cancels that sound. If loading fails, tap the
+control again to retry.
 
 ## Local development
 
