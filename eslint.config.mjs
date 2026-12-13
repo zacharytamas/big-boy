@@ -5,7 +5,6 @@ import tseslint from 'typescript-eslint';
 
 export default defineConfig({
   files: ['src/**/*.{ts,tsx}'],
-  ignores: ['**/*.typegen.ts'],
   extends: [
     js.configs.recommended,
     tseslint.configs.recommended,

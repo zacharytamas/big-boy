@@ -21,29 +21,47 @@ test('manual controls adjust the displayed speed by one mph', () => {
   expect(screen.getByText('45 mph')).toBeInTheDocument();
 });
 
-test('automatic speed follows GPS until the user returns to manual control', () => {
+function mockGeolocation() {
   const watchPosition = vi.fn().mockReturnValue(42);
   const clearWatch = vi.fn();
   Object.defineProperty(navigator, 'geolocation', {
     configurable: true,
     value: { watchPosition, clearWatch },
   });
-  try {
-    render(<App />);
-    fireEvent.click(screen.getByText('✨'));
-    expect(screen.queryByText('+')).toBeNull();
-    expect(screen.queryByText('-')).toBeNull();
-    const [update] = watchPosition.mock.calls[0];
-    act(() => update({ coords: { speed: 10 } }));
-    expect(screen.getByText('22 mph')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByText('✨'));
-    expect(clearWatch).toHaveBeenCalledWith(42);
-    fireEvent.click(screen.getByText('+'));
-    expect(screen.getByText('23 mph')).toBeInTheDocument();
-  } finally {
+  onTestFinished(() => {
     Reflect.deleteProperty(navigator, 'geolocation');
-  }
+  });
+  return { watchPosition, clearWatch };
+}
+
+test('automatic speed follows GPS until the user returns to manual control', () => {
+  const { watchPosition, clearWatch } = mockGeolocation();
+  render(<App />);
+  fireEvent.click(screen.getByText('✨'));
+  expect(screen.queryByText('+')).toBeNull();
+  expect(screen.queryByText('-')).toBeNull();
+  const [update] = watchPosition.mock.calls[0];
+  act(() => update({ coords: { speed: 10 } }));
+  expect(screen.getByText('22 mph')).toBeInTheDocument();
+
+  fireEvent.click(screen.getByText('✨'));
+  expect(clearWatch).toHaveBeenCalledWith(42);
+  fireEvent.click(screen.getByText('+'));
+  expect(screen.getByText('23 mph')).toBeInTheDocument();
+});
+
+test('unmounting stops GPS tracking and releases the ringing bell', () => {
+  const { watchPosition, clearWatch } = mockGeolocation();
+  const { unmount } = render(<App />);
+  fireEvent.click(screen.getByText('✨'));
+  fireEvent.click(screen.getByText('Bell'));
+  expect(watchPosition).toHaveBeenCalledTimes(1);
+  expect(clearWatch).not.toHaveBeenCalled();
+  expect(Howl.prototype.loop).not.toHaveBeenCalled();
+
+  unmount();
+  expect(clearWatch).toHaveBeenCalledWith(42);
+  expect(Howl.prototype.loop).toHaveBeenCalledWith(false, 7);
 });
 
 test('the engine starts playback and fades out when switched off', () => {
