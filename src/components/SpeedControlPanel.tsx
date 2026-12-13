@@ -15,7 +15,7 @@ const SpeedButton = ({
   onClick,
 }: PropsWithChildren<{ onClick: () => void }>) => (
   <div
-    className="flex h-10 w-10 cursor-pointer select-none items-center justify-center rounded border bg-gray-200 text-2xl font-bold"
+    className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-sm border bg-gray-200 text-2xl font-bold select-none"
     onClick={onClick}
   >
     {children}
@@ -40,7 +40,7 @@ export default function SpeedControlPanel({
         <div
           onClick={toggleAuto}
           className={cn(
-            'flex h-10 w-10 cursor-pointer items-center justify-center rounded border',
+            'flex h-10 w-10 cursor-pointer items-center justify-center rounded-sm border',
             {
               'bg-gray-500': speedMachine.matches('static'),
               'bg-blue-700': speedMachine.matches('auto'),
