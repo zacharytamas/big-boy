@@ -75,25 +75,6 @@ export function createTrain() {
         };
       };
     },
-    async bail() {
-      const { graph, ready, sample } = open();
-      const [buffer] = await Promise.all([sample('BailOff'), ready]);
-      return (done: () => void) => {
-        const { ctx, gain, mix } = graph;
-        const source = ctx.createBufferSource();
-        const volume = gain(mix, 0);
-        source.buffer = buffer;
-        source.connect(volume);
-        volume.gain.setTargetAtTime(0.32, ctx.currentTime, 0.006);
-        source.onended = done;
-        source.start();
-        return () => {
-          source.onended = null;
-          volume.gain.setTargetAtTime(0, ctx.currentTime, 0.008);
-          source.stop(ctx.currentTime + 0.05);
-        };
-      };
-    },
     close() {
       if (context) void context.close();
       context = undefined;

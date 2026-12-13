@@ -19,7 +19,6 @@ function App() {
   }
   const engine = useSound(train.engine);
   const whistle = useSound(train.whistle);
-  const bail = useSound(train.bail);
   useEffect(() => train.close, [train]);
   const [bell, sendBell] = useMachine(bellMachine);
   const ringing = bell.matches('ringing');
@@ -63,7 +62,6 @@ function App() {
   const sounds = [
     ['engine', engine],
     ['whistle', whistle],
-    ['brake release', bail],
   ] as const;
   const failed = sounds.find(([, sound]) => sound.state === 'error');
   const loading = sounds.find(([, sound]) => sound.state === 'loading');
@@ -143,11 +141,6 @@ function App() {
             active={ringing}
             status={ringing ? 'Ringing' : 'Not Ringing'}
             onClick={() => sendBell({ type: ringing ? 'STOP' : 'RING' })}
-          />
-          <CabButton
-            name="Bail off"
-            active={bail.active}
-            onClick={bail.toggle}
           />
         </footer>
         <i className="bolt" />

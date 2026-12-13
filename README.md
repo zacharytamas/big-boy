@@ -51,8 +51,6 @@ distance traveled.
 - Hold **Whistle** and pull down for more steam. With a keyboard, hold
   Space or Enter and adjust the valve with the arrow keys. The boiler
   gauge shows simulated pressure and dips while the whistle sounds.
-- Tap **Bail off** to play the brake release. Tap again to stop it.
-  This sound does not change the simulated speed.
 
 Sounds load on first use. Releasing the whistle or stopping the engine while
 it loads cancels that playback.
