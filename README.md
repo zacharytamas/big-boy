@@ -1,6 +1,6 @@
 # Big Boy
 
-![The basic interface](docs/overview.png)
+![Classic Cab with the locomotive running](docs/overview.png)
 
 This is a somewhat silly project that I build for my little boys who are obsessed
 with trains and specifically steam engine locomotives. They run around the house
@@ -26,6 +26,36 @@ audio editing, etc.
 
 **But mostly my stakeholders are my two train-loving twin boys who now make me drive
 them to school every weekday morning with bells and whistles blaring the whole way. 😅**
+
+## Playing the locomotive
+
+Tap **Engine** to start, then slide the red throttle up. The eight notches
+control power. Speed builds gradually, settling at up to 60 mph. Pull back
+to **Coast** to roll without exhaust, or pull all the way down to **Brake**.
+A focused throttle also works with the arrow keys, Home and End.
+
+Select **GPS** to follow the car. The lever now controls engine load only.
+Returning to **Manual** starts in coast at the last speed, capped at 60 mph.
+
+Manual speed and GPS both drive the same Web Audio
+engine. At rest you hear the oil fire and the turbine starting up. Starting
+while moving skips straight to the running turbine. The engine idles below
+1 mph or when GPS speed is unavailable. The sound tops out at 60 mph while
+the digital readout continues to show the actual GPS speed.
+
+The exhaust uses four recorded strokes with six lengths each, played in
+tight pairs at their original pitch. Above 30 mph the tails shorten.
+Above 45 mph the bass gradually eases off (Mix B). Rail joints follow
+distance traveled.
+
+- Hold **Whistle** and pull down for more steam. With a keyboard, hold
+  Space or Enter and adjust the valve with the arrow keys. The boiler
+  gauge shows simulated pressure and dips while the whistle sounds.
+- Tap **Bail off** to play the brake release. Tap again to stop it.
+  This sound does not change the simulated speed.
+
+Sounds load on first use. Releasing the whistle or stopping the engine while
+it loads cancels that playback.
 
 ## Local development
 

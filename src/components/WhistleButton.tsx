@@ -1,17 +1,23 @@
-import cn from 'classnames';
 import { useCallback, useEffect, useRef, type PointerEvent } from 'react';
 
 interface WhistleButtonProps {
   sounding: boolean;
   startSounding(): void;
   stopSounding(): void;
+  tap(): void;
+  pressure: number;
+  changePressure(value: number): void;
 }
 
 export default function WhistleButton({
   sounding,
   startSounding,
   stopSounding,
+  tap,
+  pressure,
+  changePressure,
 }: WhistleButtonProps) {
+  const drag = useRef({ y: 0, pressure: 0 });
   const held = useRef<number | 'Enter' | ' ' | null>(null);
 
   const release = useCallback(() => {
@@ -43,21 +49,36 @@ export default function WhistleButton({
       type="button"
       aria-label="Whistle"
       aria-pressed={sounding}
-      className={cn(
-        'cursor-pointer touch-none rounded-lg border p-4 text-center text-2xl font-bold select-none',
-        { 'bg-red-700 text-white': sounding }
-      )}
+      className="whistle"
+      aria-description="Hold and pull down for more steam. Use the arrow keys to adjust the valve."
       onPointerDown={(event) => {
         if (event.button !== 0 || held.current !== null) return;
-        event.currentTarget.setPointerCapture(event.pointerId);
+        event.currentTarget.setPointerCapture?.(event.pointerId);
         held.current = event.pointerId;
+        drag.current = { y: event.clientY, pressure };
         startSounding();
+      }}
+      onPointerMove={(event) => {
+        if (held.current !== event.pointerId) return;
+        const value =
+          drag.current.pressure + (event.clientY - drag.current.y) * 0.55;
+        changePressure(Math.max(5, Math.min(100, Math.round(value))));
       }}
       onPointerUp={releasePointer}
       onPointerCancel={releasePointer}
       onLostPointerCapture={releasePointer}
       onContextMenu={(event) => event.preventDefault()}
       onKeyDown={(event) => {
+        if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+          event.preventDefault();
+          changePressure(
+            Math.min(
+              100,
+              Math.max(5, pressure + (event.key === 'ArrowUp' ? 5 : -5))
+            )
+          );
+          return;
+        }
         if (event.key !== 'Enter' && event.key !== ' ') return;
         event.preventDefault();
         if (event.repeat || held.current !== null) return;
@@ -72,12 +93,27 @@ export default function WhistleButton({
       }}
       onClick={(event) => {
         if (event.detail === 0 && held.current === null) {
-          startSounding();
-          stopSounding();
+          tap();
         }
       }}
     >
-      WHISTLE
+      <span className="channel">
+        <span
+          className="pull"
+          style={{
+            transform: sounding
+              ? `translateY(${5 + pressure * 0.14}%)`
+              : undefined,
+          }}
+        >
+          <span className="rope" />
+          <span className="handle" />
+        </span>
+        <span className="anchor" />
+        <span className="arrow">↓</span>
+      </span>
+      <span>Whistle</span>
+      <span className="setting">{sounding ? pressure + '%' : 'Pull'}</span>
     </button>
   );
 }

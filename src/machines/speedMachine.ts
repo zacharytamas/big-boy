@@ -31,30 +31,46 @@ const watchSpeed = fromCallback(({ sendBack }) => {
   }
 });
 
+// Arcade-scale motion in mph. A low notch settles at a lower cruising
+// speed as resistance builds. Closing the throttle lets the train roll.
+export function cruiseSpeed(notch: number) {
+  return notch > 0 ? 60 * Math.sqrt(notch / 8) : 0;
+}
+
+export function nextSpeed(mph: number, notch: number, seconds: number) {
+  const drag = 1.25 + (2.25 * mph) / 60;
+  const acceleration =
+    notch < 0 ? -10 : notch === 0 ? -drag : 6 * (notch / 8 - (mph / 60) ** 2);
+  const next = Math.max(0, mph + acceleration * seconds);
+  const target = cruiseSpeed(notch);
+  // Snap the last fraction of a mph so the simulation can sleep at equilibrium.
+  return Math.abs(next - target) < 0.1 ? target : next;
+}
+
 export const speedMachine = createMachine({
   types: {} as {
-    context: { mph: number | null; error: string | null };
+    context: { mph: number | null; notch: number; error: string | null };
     events:
       | { type: 'START_AUTO' }
       | { type: 'START_STATIC' }
       | { type: 'SET_SPEED'; mph: number | null }
       | { type: 'GPS_FAILED'; denied: boolean }
-      | { type: 'MANUAL_SPEED_INCREASE' }
-      | { type: 'MANUAL_SPEED_DECREASE' };
+      | { type: 'THROTTLE'; notch: number }
+      | { type: 'TICK'; seconds: number; powered: boolean };
   },
   id: 'speed',
   initial: 'static',
-  context: { mph: 45, error: null },
+  context: { mph: 0, notch: 0, error: null },
   states: {
     auto: {
-      entry: assign({ mph: null, error: null }),
+      entry: assign({ mph: null, notch: 0, error: null }),
       invoke: { src: watchSpeed },
       on: {
         SET_SPEED: { actions: assign({ mph: ({ event }) => event.mph }) },
         START_STATIC: {
           target: 'static',
           actions: assign({
-            mph: ({ context }) => Math.floor(context.mph ?? 0),
+            mph: ({ context }) => Math.min(60, context.mph ?? 0),
           }),
         },
         GPS_FAILED: {
@@ -72,12 +88,17 @@ export const speedMachine = createMachine({
     static: {
       on: {
         START_AUTO: 'auto',
-        MANUAL_SPEED_INCREASE: {
-          actions: assign({ mph: ({ context }) => (context.mph ?? 0) + 1 }),
+        THROTTLE: {
+          actions: assign({ notch: ({ event }) => event.notch, error: null }),
         },
-        MANUAL_SPEED_DECREASE: {
+        TICK: {
           actions: assign({
-            mph: ({ context }) => Math.max(0, (context.mph ?? 0) - 1),
+            mph: ({ context, event }) =>
+              nextSpeed(
+                context.mph ?? 0,
+                event.powered ? context.notch : Math.min(0, context.notch),
+                event.seconds
+              ),
           }),
         },
       },
