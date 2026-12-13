@@ -123,3 +123,97 @@ test.each([
     expect(Howl.prototype.play).toHaveBeenLastCalledWith('loopEnd');
   }
 );
+
+test('GPS stops chuffing at zero and resumes when the car moves', () => {
+  const { watchPosition } = mockGeolocation();
+  render(<App />);
+  fireEvent.click(screen.getByText('✨'));
+  const [update] = watchPosition.mock.calls[0];
+  act(() => update({ coords: { speed: 10 } }));
+  fireEvent.click(screen.getByText('Engine'));
+  expect(Howl.prototype.play).toHaveBeenCalledTimes(1);
+  act(() => update({ coords: { speed: 0 } }));
+  expect(screen.getByText('0 mph')).toBeInTheDocument();
+  expect(Howl.prototype.fade).toHaveBeenLastCalledWith(
+    expect.any(Number),
+    0,
+    expect.any(Number),
+    7
+  );
+  act(() => update({ coords: { speed: 5 } }));
+  expect(Howl.prototype.play).toHaveBeenCalledTimes(2);
+});
+
+test('manual speed bottoms out at zero and stays quiet until increased', () => {
+  render(<App />);
+  const minus = screen.getByText('-');
+  for (let i = 0; i < 45; i++) fireEvent.click(minus);
+  fireEvent.click(screen.getByText('Engine'));
+  expect(Howl.prototype.play).not.toHaveBeenCalled();
+  fireEvent.click(minus);
+  expect(screen.getByText('0 mph')).toBeInTheDocument();
+  fireEvent.click(screen.getByText('+'));
+  expect(screen.getByText('1 mph')).toBeInTheDocument();
+  expect(Howl.prototype.play).toHaveBeenCalledTimes(1);
+});
+
+test('GPS permission denial returns to manual control and retry clears the message', () => {
+  const { watchPosition, clearWatch } = mockGeolocation();
+  render(<App />);
+  fireEvent.click(screen.getByText('✨'));
+  const [, fail] = watchPosition.mock.calls[0];
+  act(() => fail({ code: 1 }));
+  expect(screen.getByRole('status')).toHaveTextContent(/denied/i);
+  expect(clearWatch).toHaveBeenCalledWith(42);
+  fireEvent.click(screen.getByText('+'));
+  fireEvent.click(screen.getByText('✨'));
+  expect(watchPosition).toHaveBeenCalledTimes(2);
+  expect(screen.queryByText(/denied/i)).toBeNull();
+});
+
+test('missing GPS speed pauses chuffing without losing the watch', () => {
+  const { watchPosition, clearWatch } = mockGeolocation();
+  render(<App />);
+  fireEvent.click(screen.getByText('✨'));
+  const [update] = watchPosition.mock.calls[0];
+  act(() => update({ coords: { speed: null } }));
+  fireEvent.click(screen.getByText('Engine'));
+  expect(Howl.prototype.play).not.toHaveBeenCalled();
+  expect(screen.getByRole('status')).toHaveTextContent(/waiting/i);
+  expect(clearWatch).not.toHaveBeenCalled();
+  act(() => update({ coords: { speed: 10 } }));
+  expect(Howl.prototype.play).toHaveBeenCalledTimes(1);
+});
+
+test('an old engine fade cannot stop restarted playback', () => {
+  render(<App />);
+  const toggle = screen.getByText('Engine');
+  fireEvent.click(toggle);
+  vi.mocked(Howl.prototype.playing).mockReturnValue(true);
+  fireEvent.click(toggle);
+  const [, finish] = vi.mocked(Howl.prototype.once).mock.calls[0];
+  vi.mocked(Howl.prototype.play).mockReturnValue(8);
+  fireEvent.click(toggle);
+  (finish as HowlCallback)(7);
+  expect(Howl.prototype.play).toHaveBeenCalledTimes(2);
+  expect(Howl.prototype.stop).not.toHaveBeenCalledWith(8);
+});
+
+test('a short whistle tap cannot start a delayed loop after release', () => {
+  render(<App />);
+  const whistle = screen.getByText('WHISTLE');
+  fireEvent.touchStart(whistle);
+  const [, finish] = vi.mocked(Howl.prototype.once).mock.calls[0];
+  fireEvent.touchEnd(whistle);
+  (finish as HowlCallback)(7);
+  expect(Howl.prototype.play).not.toHaveBeenCalledWith('loop');
+  expect(Howl.prototype.stop).toHaveBeenCalledWith(7);
+  expect(Howl.prototype.play).toHaveBeenLastCalledWith('loopEnd');
+});
+
+test('changing speed during engine startup does not create another loop', () => {
+  render(<App />);
+  fireEvent.click(screen.getByText('Engine'));
+  fireEvent.click(screen.getByText('+'));
+  expect(Howl.prototype.play).toHaveBeenCalledTimes(1);
+});
