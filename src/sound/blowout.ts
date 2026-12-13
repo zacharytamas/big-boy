@@ -1,12 +1,12 @@
 import type { Mixer } from './mixer';
 
-export function warning({ ctx, mix, gain }: Mixer, seconds: number) {
+export const warning = ({ ctx, mix, gain }: Mixer, seconds: number) => {
   const t = ctx.currentTime;
   const voice = ctx.createOscillator();
   voice.type = 'triangle';
   voice.frequency.value = 680;
   const envelope = gain(mix, 0);
-  for (let i = 0; i < 4 - seconds; i++) {
+  for (let i = 0; i < 4 - seconds; i += 1) {
     const at = t + i * 0.22;
     envelope.gain.setValueAtTime(0, at);
     envelope.gain.linearRampToValueAtTime(0.19, at + 0.008);
@@ -15,9 +15,9 @@ export function warning({ ctx, mix, gain }: Mixer, seconds: number) {
   voice.connect(envelope);
   voice.start(t);
   voice.stop(t + 0.7);
-}
+};
 
-export function blowout({ ctx, mix, gain, filter, noise, space }: Mixer) {
+export const blowout = ({ ctx, mix, gain, filter, noise, space }: Mixer) => {
   // Briefly drop the engine and whistle tails before the pressure wave hits.
   const now = ctx.currentTime + 0.105;
   mix.gain.setTargetAtTime(0.05, ctx.currentTime, 0.012);
@@ -31,13 +31,13 @@ export function blowout({ ctx, mix, gain, filter, noise, space }: Mixer) {
   impact.connect(mix);
   impact.connect(gain(space, 0.65));
 
-  function burst(
+  const burst = (
     delay: number,
     hz: number,
     level: number,
     decay: number,
     pan = 0
-  ) {
+  ) => {
     const t = now + delay;
     const source = ctx.createBufferSource();
     source.buffer = noise;
@@ -53,7 +53,7 @@ export function blowout({ ctx, mix, gain, filter, noise, space }: Mixer) {
     band.frequency.exponentialRampToValueAtTime(hz * 0.45, t + decay);
     source.connect(band);
     source.start(t, Math.random() * 4, decay * 1.35);
-  }
+  };
 
   // Initial crack, chesty impact and venting steam.
   burst(0, 3600, 0.85, 0.24);
@@ -66,7 +66,7 @@ export function blowout({ ctx, mix, gain, filter, noise, space }: Mixer) {
   burst(0.52, 105, 3.6, 3.7, -0.45);
   burst(0.87, 75, 3, 4.2, 0.52);
   burst(1.25, 160, 0.95, 2.8, -0.7);
-  for (let i = 0; i < 24; i++) {
+  for (let i = 0; i < 24; i += 1) {
     const delay = 0.2 + Math.random() * 2.2;
     burst(
       delay,
@@ -76,4 +76,4 @@ export function blowout({ ctx, mix, gain, filter, noise, space }: Mixer) {
       Math.random() * 2 - 1
     );
   }
-}
+};

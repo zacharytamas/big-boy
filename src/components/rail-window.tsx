@@ -1,26 +1,36 @@
-import { driverTurnsPerSecond } from '../drivers';
 import { useEffect, useRef, useState } from 'react';
-import { createScene, type Motion } from './drawTrain';
+
+import { driverTurnsPerSecond } from '../drivers';
+import { createScene } from './draw-train';
+import type { Motion } from './draw-train';
 
 // The landscape cab layout in index.css, the only one with room to expand.
 const landscape = '(min-width: 550px) and (orientation: landscape)';
 
-export function RailWindow({ mph, whistling, load }: Motion) {
+export const RailWindow = ({ mph, whistling, load }: Motion) => {
   const toggle = useRef<HTMLButtonElement>(null);
-  const panorama = useRef<HTMLDivElement>(null);
+  const panorama = useRef<HTMLElement>(null);
   const [expanded, setExpanded] = useState(false);
   useEffect(() => {
-    if (!expanded) return;
+    if (!expanded) {
+      return;
+    }
     const view = panorama.current;
     const layout = window.matchMedia?.(landscape);
-    function escape(event: KeyboardEvent) {
-      if (event.key !== 'Escape') return;
-      if (document.activeElement === view) toggle.current?.focus();
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') {
+        return;
+      }
+      if (document.activeElement === view) {
+        toggle.current?.focus();
+      }
       setExpanded(false);
-    }
-    function leave() {
-      if (!layout?.matches) setExpanded(false);
-    }
+    };
+    const leave = () => {
+      if (!layout?.matches) {
+        setExpanded(false);
+      }
+    };
     document.addEventListener('keydown', escape);
     layout?.addEventListener('change', leave);
     return () => {
@@ -35,13 +45,15 @@ export function RailWindow({ mph, whistling, load }: Motion) {
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)');
     let state: Motion;
     let draw: ReturnType<typeof createScene> | undefined;
-    let turns = 0,
-      time = 0,
-      last = 0,
+    let frame = 0;
+    let last = 0;
+    let time = 0;
+    let turns = 0;
+    const tick = (now: number) => {
       frame = 0;
-    function tick(now: number) {
-      frame = 0;
-      if (!draw) return;
+      if (!draw) {
+        return;
+      }
       const dt = Math.min(0.1, (now - last) / 1000);
       // The engine always runs, so the plume animates unless motion is reduced.
       const moving = !reduced?.matches;
@@ -53,28 +65,37 @@ export function RailWindow({ mph, whistling, load }: Motion) {
         draw(moving ? state : { ...state, mph: 0 }, turns, time, !moving);
         last = moving ? now : 0;
       }
-      if (moving) schedule();
-    }
-    function schedule() {
-      if (!frame && draw) frame = requestAnimationFrame(tick);
-    }
+      if (moving) {
+        schedule();
+      }
+    };
+    const schedule = () => {
+      if (!frame && draw) {
+        frame = requestAnimationFrame(tick);
+      }
+    };
     update.current = (motion) => {
       const changed =
         !state ||
         state.whistling !== motion.whistling ||
         state.load !== motion.load;
       state = motion;
-      if (changed || !reduced?.matches) schedule();
+      if (changed || !reduced?.matches) {
+        schedule();
+      }
     };
     reduced?.addEventListener('change', schedule);
-    image.onload = () => {
+    const onLoad = () => {
       const ctx = canvas.current?.getContext('2d');
-      if (ctx) draw = createScene(ctx, image);
+      if (ctx) {
+        draw = createScene(ctx, image);
+      }
       schedule();
     };
+    image.addEventListener('load', onLoad);
     image.src = '/big-boy.png';
     return () => {
-      image.onload = null;
+      image.removeEventListener('load', onLoad);
       reduced?.removeEventListener('change', schedule);
       cancelAnimationFrame(frame);
     };
@@ -85,15 +106,14 @@ export function RailWindow({ mph, whistling, load }: Motion) {
   return (
     <header className={expanded ? 'expanded' : undefined}>
       <h1 className="sr-only">Big Boy 4014</h1>
-      <div
+      <section
         ref={panorama}
         className="panorama"
         tabIndex={expanded ? 0 : undefined}
-        role="region"
         aria-label="Locomotive panorama"
       >
         <canvas ref={canvas} width="1000" height="562" aria-hidden="true" />
-      </div>
+      </section>
       <button
         ref={toggle}
         type="button"
@@ -125,4 +145,4 @@ export function RailWindow({ mph, whistling, load }: Motion) {
       </button>
     </header>
   );
-}
+};

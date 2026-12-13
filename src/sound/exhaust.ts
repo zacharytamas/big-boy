@@ -1,9 +1,10 @@
 import type { Mixer } from './mixer';
-export function createExhaust(
+
+export const createExhaust = (
   { ctx, space, gain, filter }: Mixer,
   output: AudioNode,
   chuffs: AudioBuffer[]
-) {
+) => {
   const pipe = gain(output, 1.48);
   pipe.connect(gain(space, 0.38));
   // Burst length in milliseconds, including a nominal value for the full takes.
@@ -14,25 +15,29 @@ export function createExhaust(
   const energies = chuffs.map((buffer) => {
     const samples = buffer.getChannelData(0);
     let total = 0;
-    for (const x of samples) total += x * x;
+    for (const x of samples) {
+      total += x * x;
+    }
     return Math.sqrt(total / (buffer.sampleRate * 0.5));
   });
-  function stroke(
+  const stroke = (
     at: number,
     bank: number,
     pair: number,
     load: number,
     interval: number,
     mph: number
-  ) {
+  ) => {
     const family = (pair + 2 * bank) % 4;
     const ms = 1000 * interval * (0.62 + 0.46 * load) * (bank ? 0.94 : 1);
     const upper = durations.findIndex((d) => d >= ms);
-    let slot = upper < 0 ? 5 : upper;
+    let slot = upper === -1 ? 5 : upper;
     if (upper > 0) {
       const fraction =
         (ms - durations[upper - 1]) / (durations[upper] - durations[upper - 1]);
-      if (Math.random() > fraction) slot--;
+      if (Math.random() > fraction) {
+        slot -= 1;
+      }
     }
     const id = family * 6 + slot;
     const src = ctx.createBufferSource();
@@ -56,7 +61,9 @@ export function createExhaust(
       const bass = filter(tone, 'lowshelf', 355);
       bass.gain.value = -5 * high * high * (3 - 2 * high);
       src.connect(bass);
-    } else src.connect(tone);
+    } else {
+      src.connect(tone);
+    }
     if (!blend) {
       env.gain.setValueAtTime(0, at);
       env.gain.linearRampToValueAtTime(level, at + 0.004);
@@ -108,6 +115,6 @@ export function createExhaust(
     env.gain.linearRampToValueAtTime(peak * residual, at + release);
     env.gain.linearRampToValueAtTime(0, at + tail);
     src.start(at, 0, tail);
-  }
+  };
   return stroke;
-}
+};

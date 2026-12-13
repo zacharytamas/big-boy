@@ -1,33 +1,34 @@
 import type { Mixer } from './mixer';
 
-export function pullWhistle(
+export const pullWhistle = (
   { ctx, mix, gain, filter, noise, space }: Mixer,
   whistle: AudioBuffer,
   p: number
-) {
+) => {
   const t = ctx.currentTime;
   const voice = gain(mix, 0);
   voice.connect(space);
   const color = filter(voice, 'lowpass', 900 + 6500 * p * p);
-  const nodes: AudioScheduledSourceNode[] = [],
-    tones: { o: OscillatorNode; g: GainNode; hz: number; delay: number }[] = [];
-  function play(s: AudioScheduledSourceNode, at = t) {
+  const nodes: AudioScheduledSourceNode[] = [];
+  const tones: { o: OscillatorNode; g: GainNode; hz: number; delay: number }[] =
+    [];
+  const play = (s: AudioScheduledSourceNode, at = t) => {
     nodes.push(s);
     s.start(at);
     return s;
-  }
-  function mod(param: AudioParam, hz: number, depth: number) {
+  };
+  const mod = (param: AudioParam, hz: number, depth: number) => {
     const o = ctx.createOscillator();
     o.frequency.value = hz;
     o.connect(gain(param, depth));
     play(o);
-  }
+  };
   const sample = ctx.createBufferSource();
   sample.buffer = whistle;
   // Exact repeating PCM at 44.1 kHz. Keep the attack outside the loop.
   sample.loop = true;
   sample.loopStart = 7;
-  sample.loopEnd = 7 + 336364 / 44100;
+  sample.loopEnd = 7 + 336_364 / 44_100;
   sample.connect(gain(color, 0.58));
   play(sample);
 
@@ -42,8 +43,8 @@ export function pullWhistle(
     [788, 0.042, 0.058],
     [872, 0.026, 0.035],
   ]) {
-    const o = ctx.createOscillator(),
-      g = gain(bank, 0);
+    const o = ctx.createOscillator();
+    const g = gain(bank, 0);
     const partials =
       hz < 400 ? [0, 1, 0.22, 0.19, 0.11, 0.055, 0.03, 0.02] : [0, 1, 0.1];
     o.setPeriodicWave(
@@ -71,25 +72,28 @@ export function pullWhistle(
   steam.gain.setTargetAtTime(0.115, t + 0.025, 0.085);
   play(hiss);
 
-  function pressure(value: number, at = ctx.currentTime) {
+  const pressure = (value: number, at = ctx.currentTime) => {
     voice.gain.setTargetAtTime(
       0.08 + 0.78 * value,
       at,
       at === t ? 0.024 : 0.055
     );
     color.frequency.setTargetAtTime(800 + 7600 * value * value, at, 0.075);
-    for (const { o, hz } of tones)
+    for (const { o, hz } of tones) {
       o.detune.setTargetAtTime(
         (value - 0.85) * (hz > 400 ? 85 : 49),
         at,
         at === t ? 0.12 : 0.09
       );
+    }
     sample.detune.setTargetAtTime((value - 0.85) * 30, at, 0.08);
-  }
+  };
   pressure(p, t);
   let closed = false;
-  function release(at = ctx.currentTime) {
-    if (closed) return;
+  const release = (at = ctx.currentTime) => {
+    if (closed) {
+      return;
+    }
     closed = true;
     const end = Math.max(at, t + 0.055);
     voice.gain.setTargetAtTime(0, end, 0.097);
@@ -99,7 +103,9 @@ export function pullWhistle(
       o.detune.setTargetAtTime(-150 - delay * 900, end, 0.115);
       g.gain.setTargetAtTime(0, end + 0.02, hz > 350 ? 0.057 : 0.15);
     }
-    for (const s of nodes) s.stop(end + 0.65);
-  }
+    for (const s of nodes) {
+      s.stop(end + 0.65);
+    }
+  };
   return { pressure, release };
-}
+};

@@ -5,7 +5,7 @@ type Prepare = () => Promise<() => Stop>;
 
 // A pending request owns its eventual playback. Release, retry and unmount
 // invalidate that request even when decoding finishes later.
-export function useSound(prepare: Prepare) {
+export const useSound = (prepare: Prepare) => {
   const current = useRef<{ stop?: Stop } | null>(null);
   const [state, setState] = useState<'off' | 'loading' | 'playing' | 'error'>(
     'off'
@@ -23,16 +23,22 @@ export function useSound(prepare: Prepare) {
 
   const start = useCallback(
     async (short = false) => {
-      if (current.current) return;
+      if (current.current) {
+        return;
+      }
       const request: { stop?: Stop } = {};
       current.current = request;
       setState('loading');
       try {
         const play = await prepare();
-        if (current.current !== request) return;
+        if (current.current !== request) {
+          return;
+        }
         request.stop = play();
         setState('playing');
-        if (short) stop();
+        if (short) {
+          stop();
+        }
       } catch {
         if (current.current === request) {
           current.current = null;
@@ -48,4 +54,4 @@ export function useSound(prepare: Prepare) {
     start,
     stop,
   };
-}
+};

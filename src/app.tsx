@@ -1,81 +1,83 @@
-import { useEffect, useState, useCallback } from 'react';
 import { useMachine } from '@xstate/react';
-import { Kaboom } from './components/Kaboom';
-import { CabButton } from './components/CabButton';
-import { RailWindow } from './components/RailWindow';
-import { Gauge } from './components/Gauge';
-import { Throttle } from './components/Throttle';
-import WhistleButton from './components/WhistleButton';
-import { bellMachine } from './machines/bellMachine';
-import { cruiseSpeed, speedMachine } from './machines/speedMachine';
-import { createTrain } from './sound/train';
-import { useSound } from './sound/useSound';
+import { useEffect, useState, useCallback, useMemo } from 'react';
 
-function App() {
-  const [train] = useState(createTrain);
-  const [exploded, setExploded] = useState(false);
-  useEffect(() => train.close, [train]);
-  const explode = useCallback(() => {
-    train.setPressure(0.82);
-    train.blowout();
-    setExploded(true);
-  }, [train]);
-  return exploded ? (
-    <Kaboom repair={() => setExploded(false)} />
-  ) : (
-    <Cab train={train} explode={explode} />
-  );
-}
+import { CabButton } from './components/cab-button';
+import { Gauge } from './components/gauge';
+import { Kaboom } from './components/kaboom';
+import { RailWindow } from './components/rail-window';
+import { Throttle } from './components/throttle';
+import WhistleButton from './components/whistle-button';
+import { bellMachine } from './machines/bell-machine';
+import { cruiseSpeed, speedMachine } from './machines/speed-machine';
+import { createTrain } from './sound/train';
+import { useSound } from './sound/use-sound';
 
 type Train = ReturnType<typeof createTrain>;
 
 // Events that let a page start audio.
 const gestures = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'];
 
-function Countdown({ train, explode }: { train: Train; explode(): void }) {
+const Countdown = ({
+  train,
+  explode,
+}: {
+  train: Train;
+  explode: () => void;
+}) => {
   const [seconds, setSeconds] = useState(5);
   useEffect(() => {
     let remaining = 5;
     const timer = window.setInterval(() => {
-      remaining--;
-      if (!remaining) {
+      remaining -= 1;
+      if (remaining) {
+        setSeconds(remaining);
+        if (remaining <= 3) {
+          train.warning(remaining);
+        }
+      } else {
         window.clearInterval(timer);
         explode();
-      } else {
-        setSeconds(remaining);
-        if (remaining <= 3) train.warning(remaining);
       }
     }, 1000);
     return () => window.clearInterval(timer);
   }, [train, explode]);
   return (
-    <strong className={seconds <= 3 ? 'danger' : ''} role="status">
-      Overload in {seconds}!
-    </strong>
+    <output>
+      <strong className={seconds <= 3 ? 'danger' : ''}>
+        Overload in {seconds}!
+      </strong>
+    </output>
   );
-}
+};
 
-function Cab({ train, explode }: { train: Train; explode(): void }) {
+const Cab = ({ train, explode }: { train: Train; explode: () => void }) => {
   const [gpsLoad, setGpsLoad] = useState(66);
   const [pressure, setPressure] = useState(82);
-  function changePressure(value: number) {
+  const changePressure = (value: number) => {
     setPressure(value);
     train.setPressure(value / 100);
-  }
+  };
   const engine = useSound(train.engine);
   const whistle = useSound(train.whistle);
   const { state: engineState, start: startEngine } = engine;
   // The engine always runs. A gesture unlocks blocked audio or retries a failed load.
   useEffect(() => {
-    if (engineState === 'off') void startEngine();
-    function wake() {
-      train.unlock();
-      if (engineState === 'error') void startEngine();
+    if (engineState === 'off') {
+      startEngine();
     }
-    for (const type of gestures) document.addEventListener(type, wake, true);
+    const wake = () => {
+      train.unlock();
+      if (engineState === 'error') {
+        startEngine();
+      }
+    };
+    for (const type of gestures) {
+      document.addEventListener(type, wake, true);
+    }
     return () => {
-      for (const type of gestures)
+      for (const type of gestures) {
         document.removeEventListener(type, wake, true);
+      }
     };
   }, [train, engineState, startEngine]);
 
@@ -88,7 +90,9 @@ function Cab({ train, explode }: { train: Train; explode(): void }) {
   const moving = (mph ?? 0) >= 1;
   const simulate = !gps && mph !== cruiseSpeed(notch);
   useEffect(() => {
-    if (!simulate) return;
+    if (!simulate) {
+      return;
+    }
     let last = performance.now();
     const timer = window.setInterval(() => {
       const now = performance.now();
@@ -106,15 +110,20 @@ function Cab({ train, explode }: { train: Train; explode(): void }) {
   const steam = Math.round(
     300 - 22 * load - (whistle.active ? pressure * 0.42 : 0)
   );
-  const driving = gps
-    ? 'GPS · ' + (moving ? 'Running' : 'Idling')
-    : notch < 0
-      ? 'Brake applied'
-      : notch === 0
-        ? moving
-          ? 'Coasting'
-          : 'Raise throttle'
-        : 'Running';
+  const motion = moving ? 'Running' : 'Idling';
+  const driving = () => {
+    if (gps) {
+      return `GPS · ${motion}`;
+    }
+    if (notch < 0) {
+      return 'Brake applied';
+    }
+    if (notch === 0) {
+      return moving ? 'Coasting' : 'Raise throttle';
+    }
+    return 'Running';
+  };
+
   const sounds = [
     ['engine', engine],
     ['whistle', whistle],
@@ -122,6 +131,23 @@ function Cab({ train, explode }: { train: Train; explode(): void }) {
   const failed = sounds.find(([, sound]) => sound.state === 'error');
   const loading = sounds.find(([, sound]) => sound.state === 'loading');
   const message = error ?? (mph === null ? 'Waiting for GPS speed.' : null);
+  const indicator = () => {
+    if (fullSpeed && whistle.state === 'playing') {
+      return <Countdown train={train} explode={explode} />;
+    }
+    if (failed) {
+      return (
+        <span role="alert">Could not play {failed[0]}. Tap to retry.</span>
+      );
+    }
+    if (message) {
+      return <output className="message">{message}</output>;
+    }
+    if (loading) {
+      return <output className="message">Loading {loading[0]}…</output>;
+    }
+    return <span>{fullSpeed ? 'Hold whistle!' : driving()}</span>;
+  };
   return (
     <main aria-label="Big Boy" className="cab">
       <div className="panel">
@@ -141,23 +167,11 @@ function Cab({ train, explode }: { train: Train; explode(): void }) {
           sounding={whistle.active}
           pressure={pressure}
           changePressure={changePressure}
-          startSounding={() => void whistle.start()}
+          startSounding={() => whistle.start()}
           stopSounding={whistle.stop}
-          tap={() => void whistle.start(true)}
+          tap={() => whistle.start(true)}
         />
-        <div className="indicators">
-          {fullSpeed && whistle.state === 'playing' ? (
-            <Countdown train={train} explode={explode} />
-          ) : failed ? (
-            <span role="alert">Could not play {failed[0]}. Tap to retry.</span>
-          ) : message ? (
-            <span role="status">{message}</span>
-          ) : loading ? (
-            <span role="status">Loading {loading[0]}…</span>
-          ) : (
-            <span>{fullSpeed ? 'Hold whistle!' : driving}</span>
-          )}
-        </div>
+        <div className="indicators">{indicator()}</div>
         <footer>
           <CabButton
             name="Bell"
@@ -179,5 +193,21 @@ function Cab({ train, explode }: { train: Train; explode(): void }) {
       </div>
     </main>
   );
-}
+};
+const App = () => {
+  const train = useMemo(() => createTrain(), []);
+  const [exploded, setExploded] = useState(false);
+  useEffect(() => train.close, [train]);
+  const explode = useCallback(() => {
+    train.setPressure(0.82);
+    train.blowout();
+    setExploded(true);
+  }, [train]);
+  return exploded ? (
+    <Kaboom repair={() => setExploded(false)} />
+  ) : (
+    <Cab train={train} explode={explode} />
+  );
+};
+
 export default App;
