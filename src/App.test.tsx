@@ -4,9 +4,12 @@ import { Howl } from 'howler';
 import { startEngine } from './sound/engine';
 import { pullWhistle } from './sound/whistle';
 import { createMixer } from './sound/mixer';
+import { blowout, warning } from './sound/blowout';
 import App from './App';
 
 vi.mock('howler');
+vi.mock('./components/blast');
+vi.mock('./sound/blowout');
 
 vi.mock('./sound/engine');
 vi.mock('./sound/whistle');
@@ -432,3 +435,94 @@ test('full throttle settles at 60 mph, and GPS takes over without drift', async 
   roll(1000);
   expect(screen.getByText('56 mph')).toBeInTheDocument();
 });
+
+test('only an uninterrupted five-second whistle at full speed blows the cab apart, then repair resets it', async () => {
+  useClock();
+  render(<App />);
+  await act(async () => fireEvent.click(screen.getByText('Engine')));
+  fireEvent.click(screen.getByText('Bell'));
+  const whistle = screen.getByRole('button', { name: 'Whistle' });
+  const hold = () =>
+    act(async () => fireEvent.pointerDown(whistle, { pointerId: 1 }));
+  setThrottle(8);
+  await hold();
+  roll(45000);
+  expect(warning).not.toHaveBeenCalled();
+  roll(4000);
+  expect(screen.getByText('Overload in 1!')).toBeInTheDocument();
+  fireEvent.pointerUp(whistle, { pointerId: 1 });
+  roll(2000);
+  await hold();
+  roll(4000);
+  setThrottle(7);
+  roll(2000);
+  expect(blowout).not.toHaveBeenCalled();
+  setThrottle(8);
+  roll(45000);
+  vi.mocked(warning).mockClear();
+  roll(4999);
+  expect(warning).toHaveBeenCalledTimes(3);
+  expect(blowout).not.toHaveBeenCalled();
+  roll(1);
+  expect(blowout).toHaveBeenCalledOnce();
+  expect(stop).toHaveBeenCalledOnce();
+  expect(release).toHaveBeenCalledTimes(2);
+  expect(Howl.prototype.loop).toHaveBeenCalledWith(false, 7);
+  fireEvent.click(screen.getByText('Fix the train!'));
+  expect(screen.getByText('0 mph')).toBeInTheDocument();
+  expect(screen.getByLabelText('Throttle')).toHaveValue('0');
+  await act(async () => fireEvent.click(screen.getByText('Engine')));
+  expect(screen.getByText('Idling')).toBeInTheDocument();
+});
+
+test('GPS at highway speed never starts a whistle countdown', async () => {
+  useClock();
+  const { watchPosition } = mockGeolocation();
+  render(<App />);
+  fireEvent.click(screen.getByText('GPS'));
+  act(() => watchPosition.mock.calls[0][0]({ coords: { speed: 32 } }));
+  await act(async () => fireEvent.click(screen.getByText('Engine')));
+  await act(async () =>
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Whistle' }), {
+      key: ' ',
+    })
+  );
+  roll(8000);
+  expect(warning).not.toHaveBeenCalled();
+  expect(blowout).not.toHaveBeenCalled();
+});
+
+test.each(['pointerCancel', 'lostPointerCapture', 'pointerUp'] as const)(
+  'the throttle tracks the captured finger outside the gate until %s',
+  (end) => {
+    const { container } = render(<App />);
+    const gate = container.querySelector('.gate')!;
+    const grip = container.querySelector('.grip')!;
+    const track = container.querySelector('.travel')!;
+    const throttle = screen.getByRole('slider', { name: 'Throttle' });
+    const capture = vi.fn();
+    Object.defineProperty(gate, 'setPointerCapture', { value: capture });
+    vi.spyOn(track, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(20, 100, 100, 180)
+    );
+    vi.spyOn(grip, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(20, 230, 100, 60)
+    );
+    const finger = { pointerId: 3, pointerType: 'touch', clientX: 25 };
+    fireEvent.pointerDown(grip, { ...finger, clientY: 245 });
+    expect(capture).toHaveBeenCalledWith(3);
+    expect(throttle).toHaveValue('0');
+    fireEvent.pointerDown(gate, { ...finger, pointerId: 4, clientY: 100 });
+    fireEvent.pointerUp(gate, { ...finger, pointerId: 4 });
+    expect(throttle).toHaveValue('0');
+    fireEvent.pointerMove(gate, { ...finger, clientX: 250, clientY: 165 });
+    expect(throttle).toHaveValue('4');
+    fireEvent.pointerMove(gate, { ...finger, clientX: 250, clientY: 40 });
+    expect(throttle).toHaveValue('8');
+    fireEvent[end](gate, { ...finger, clientY: 40 });
+    fireEvent.pointerMove(gate, { ...finger, clientY: 310 });
+    expect(throttle).toHaveValue('8');
+    fireEvent.pointerDown(gate, { ...finger, clientY: 310 });
+    expect(throttle).toHaveValue('-1');
+  }
+);

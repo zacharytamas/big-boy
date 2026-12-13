@@ -1,3 +1,4 @@
+import { blowout, warning } from './blowout';
 import { startEngine } from './engine';
 import { createMixer } from './mixer';
 import { loadEngine } from './samples';
@@ -74,6 +75,12 @@ export function createTrain() {
           whistle = undefined;
         };
       };
+    },
+    warning(seconds: number) {
+      if (mixer) warning(mixer, seconds);
+    },
+    blowout() {
+      if (mixer) blowout(mixer);
     },
     close() {
       if (context) void context.close();
