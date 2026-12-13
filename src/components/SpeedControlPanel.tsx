@@ -32,7 +32,7 @@ export default function SpeedControlPanel({
   increaseSpeed,
   toggleAuto,
 }: SpeedControlPanelProps) {
-  const speedInMPH = Math.floor(speedMachine.context.speed * 2.237);
+  const { mph } = speedMachine.context;
 
   return (
     <div className="flex items-center rounded-lg border-4 border-black p-4 text-2xl">
@@ -55,7 +55,9 @@ export default function SpeedControlPanel({
         {speedMachine.can({ type: 'MANUAL_SPEED_DECREASE' }) ? (
           <SpeedButton onClick={decreaseSpeed}>-</SpeedButton>
         ) : null}
-        <div className="text-lg">{speedInMPH} mph</div>
+        <div className="text-lg">
+          {mph === null ? '—' : Math.floor(mph)} mph
+        </div>
         {speedMachine.can({ type: 'MANUAL_SPEED_INCREASE' }) ? (
           <SpeedButton onClick={increaseSpeed}>+</SpeedButton>
         ) : null}

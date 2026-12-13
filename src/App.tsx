@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import { useMachine } from '@xstate/react';
 
@@ -14,7 +14,6 @@ import SpeedControlPanel from './components/SpeedControlPanel';
 function App() {
   const [engineOn, setEngineOn] = useState(false);
 
-  const chuffing = useChuffing();
   const [bell, sendBellMachine] = useMachine(bellMachine);
   const bellIsRinging = bell.matches('ringing');
 
@@ -22,17 +21,9 @@ function App() {
 
   const [whistle, sendWhistleMachine] = useMachine(whistleMachine);
 
-  useEffect(() => {
-    chuffing.setSpeed(speed.context.speed);
-  }, [speed.context.speed, chuffing]);
-
-  useEffect(() => {
-    if (engineOn) {
-      chuffing.start();
-    } else {
-      chuffing.stop();
-    }
-  }, [engineOn, chuffing]);
+  const mph = speed.context.mph;
+  const moving = mph !== null && mph >= 1;
+  useChuffing(engineOn && moving ? mph : null);
 
   return (
     <div className="mx-auto max-w-xl">
@@ -53,8 +44,16 @@ function App() {
             }}
           />
 
+          {speed.context.error || speed.context.mph === null ? (
+            <p role="status">
+              {speed.context.error ??
+                'Waiting for GPS speed. Tap ✨ for manual speed.'}
+            </p>
+          ) : null}
+
           <EngineButton
             active={engineOn}
+            moving={moving}
             toggleEngine={() => {
               setEngineOn((val) => !val);
             }}
