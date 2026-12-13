@@ -1,9 +1,10 @@
 import { driverTurnsPerSecond } from '../drivers';
-export type Motion = {
+
+export interface Motion {
   mph: number;
   whistling: boolean;
   load: number;
-};
+}
 
 const driverRadius = 56;
 const puffRate = 1.1;
@@ -17,7 +18,7 @@ const body =
 const puff =
   'M495 339L503 314L516 296L548 286L568 280L593 284L613 300L618 323L606 346L623 363L606 381L577 387L543 376L523 357Z';
 
-function wheel(ctx: Pen, x: number, y: number, angle: number) {
+const wheel = (ctx: Pen, x: number, y: number, angle: number) => {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(angle);
@@ -32,7 +33,7 @@ function wheel(ctx: Pen, x: number, y: number, angle: number) {
     ctx.arc(0, 0, radius, 0, Math.PI * 2);
     ctx.fill();
   }
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < 7; i += 1) {
     ctx.fillStyle = '#46474a';
     ctx.fillRect(-43, -3, 86, 6);
     ctx.rotate(Math.PI / 7);
@@ -44,13 +45,15 @@ function wheel(ctx: Pen, x: number, y: number, angle: number) {
   ctx.fillStyle = '#777575';
   ctx.fillRect(-9, -9, 18, 18);
   ctx.restore();
-}
+};
 
-function drivers(ctx: Pen, first: number, angle: number) {
+const drivers = (ctx: Pen, first: number, angle: number) => {
   const y = 820;
-  for (let i = 0; i < 4; i++) wheel(ctx, first + 116 * i, y, angle);
-  const x = first + 26 * Math.cos(angle),
-    pin = y + 26 * Math.sin(angle);
+  for (let i = 0; i < 4; i += 1) {
+    wheel(ctx, first + 116 * i, y, angle);
+  }
+  const x = first + 26 * Math.cos(angle);
+  const pin = y + 26 * Math.sin(angle);
   // Fixed length connecting rod with its crosshead constrained to the slide.
   const slide = x + 232 - Math.sqrt(230 ** 2 - (pin - y) ** 2);
   for (const [width, color] of [
@@ -67,15 +70,15 @@ function drivers(ctx: Pen, first: number, angle: number) {
     ctx.lineTo(x + 232, pin);
     ctx.stroke();
   }
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 4; i += 1) {
     ctx.fillStyle = '#363534';
     ctx.fillRect(x + 116 * i - 10, pin - 10, 20, 20);
     ctx.fillStyle = '#c5bcab';
     ctx.fillRect(x + 116 * i - 6, pin - 6, 12, 12);
   }
-}
+};
 
-export function createScene(ctx: Pen, image: HTMLImageElement) {
+export const createScene = (ctx: Pen, image: HTMLImageElement) => {
   const cloud = new Path2D(puff);
   const locomotive = new Path2D(body);
   // Whistle puff birth times on the animation clock, oldest first.
@@ -93,7 +96,7 @@ export function createScene(ctx: Pen, image: HTMLImageElement) {
     ctx.setTransform(0.5, 0, 0, 0.5, 0, 0);
     ctx.imageSmoothingEnabled = false;
     // Reflect each strip at its edge so both ends join as it scrolls.
-    function strip(
+    const strip = (
       sx: number,
       sy: number,
       sw: number,
@@ -102,7 +105,7 @@ export function createScene(ctx: Pen, image: HTMLImageElement) {
       width: number,
       height: number,
       speed: number
-    ) {
+    ) => {
       const offset = Math.floor(distance * speed) % (2 * width);
       for (let x = offset - 2 * width; x < 2000; x += 2 * width) {
         ctx.save();
@@ -113,7 +116,7 @@ export function createScene(ctx: Pen, image: HTMLImageElement) {
         ctx.drawImage(image, sx, sy, sw, sh, 0, 0, width, height);
         ctx.restore();
       }
-    }
+    };
     ctx.fillStyle = '#70b4df';
     ctx.fillRect(0, 0, 2000, 80);
     strip(0, 0, 595, 242, 80, 1390, 310, 0.035);
@@ -145,13 +148,13 @@ export function createScene(ctx: Pen, image: HTMLImageElement) {
     ctx.fillRect(368, 555, 10, 13);
     ctx.fillStyle = '#ffc65a99';
     ctx.fillRect(1688, 612, 18, 38);
-    function steam(
+    const steam = (
       x: number,
       y: number,
       age: number,
       size: number,
       white: boolean
-    ) {
+    ) => {
       ctx.save();
       const drift = time - age / (white ? puffRate : plumeRate);
       ctx.translate(
@@ -170,9 +173,9 @@ export function createScene(ctx: Pen, image: HTMLImageElement) {
       ctx.fillStyle = white ? '#fff' : '#30324055';
       ctx.fillRect(490, 275, 140, 120);
       ctx.restore();
-    }
+    };
     // Keep the plume connected as it stretches back across the boiler.
-    for (let i = 23; i >= 0; i--) {
+    for (let i = 23; i >= 0; i -= 1) {
       steam(
         507,
         521,
@@ -181,11 +184,15 @@ export function createScene(ctx: Pen, image: HTMLImageElement) {
         false
       );
     }
-    if (!state.whistling || still) nextPuff = undefined;
+    if (!state.whistling || still) {
+      nextPuff = undefined;
+    }
     if (still) {
       puffs.length = 0;
       if (state.whistling) {
-        for (let i = 17; i >= 0; i--) steam(1395, 542, i / 18, 0.62, true);
+        for (let i = 17; i >= 0; i -= 1) {
+          steam(1395, 542, i / 18, 0.62, true);
+        }
       }
       return;
     }
@@ -196,9 +203,11 @@ export function createScene(ctx: Pen, image: HTMLImageElement) {
         nextPuff += puffInterval;
       }
     }
-    while (puffs.length && (time - puffs[0]) * puffRate >= 1) puffs.shift();
+    while (puffs.length && (time - puffs[0]) * puffRate >= 1) {
+      puffs.shift();
+    }
     for (const birth of puffs) {
       steam(1395, 542, (time - birth) * puffRate, 0.62, true);
     }
   };
-}
+};

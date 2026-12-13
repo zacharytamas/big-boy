@@ -1,6 +1,7 @@
-import { useRef, type PointerEvent } from 'react';
+import { useRef } from 'react';
+import type { PointerEvent } from 'react';
 
-export function Throttle({
+export const Throttle = ({
   gps,
   value,
   onChange,
@@ -8,7 +9,7 @@ export function Throttle({
   gps: boolean;
   value: number;
   onChange: (value: number) => void;
-}) {
+}) => {
   const input = useRef<HTMLInputElement>(null);
   const travel = useRef<HTMLSpanElement>(null);
   const handle = useRef<HTMLSpanElement>(null);
@@ -17,26 +18,34 @@ export function Throttle({
   const max = gps ? 100 : 8;
   const position = (max - value) / (max - min);
   const label = gps ? 'Engine load' : 'Throttle';
-  const setting = gps
-    ? value + '%'
-    : value < 0
-      ? 'Brake'
-      : value === 0
-        ? 'Coast'
-        : 'Notch ' + value;
-  function move(event: PointerEvent<HTMLSpanElement>) {
+  const setting = () => {
+    if (gps) {
+      return `${value}%`;
+    }
+    if (value < 0) {
+      return 'Brake';
+    }
+    return value === 0 ? 'Coast' : `Notch ${value}`;
+  };
+  const move = (event: PointerEvent<HTMLSpanElement>) => {
     const held = drag.current;
-    if (!held || held.id !== event.pointerId) return;
+    if (!held || held.id !== event.pointerId) {
+      return;
+    }
     const track = travel.current?.getBoundingClientRect();
-    if (!track?.height) return;
+    if (!track?.height) {
+      return;
+    }
     const fraction = (event.clientY - held.offset - track.top) / track.height;
     const next = Math.round(max - fraction * (max - min));
     onChange(Math.max(min, Math.min(max, next)));
-  }
+  };
 
-  function release(event: PointerEvent<HTMLSpanElement>) {
-    if (drag.current?.id === event.pointerId) drag.current = null;
-  }
+  const release = (event: PointerEvent<HTMLSpanElement>) => {
+    if (drag.current?.id === event.pointerId) {
+      drag.current = null;
+    }
+  };
 
   return (
     <label className="lever">
@@ -44,7 +53,9 @@ export function Throttle({
       <span
         className="gate"
         onPointerDown={(event) => {
-          if (event.button !== 0 || drag.current) return;
+          if (event.button !== 0 || drag.current) {
+            return;
+          }
           event.preventDefault();
           event.currentTarget.setPointerCapture(event.pointerId);
           input.current?.focus({ preventScroll: true });
@@ -72,7 +83,7 @@ export function Throttle({
           <span
             ref={handle}
             className="grip"
-            style={{ top: position * 100 + '%' }}
+            style={{ top: `${position * 100}%` }}
           />
         </span>
         <input
@@ -80,7 +91,7 @@ export function Throttle({
           type="range"
           aria-label={label}
           aria-orientation="vertical"
-          aria-valuetext={setting}
+          aria-valuetext={setting()}
           min={min}
           max={max}
           step="1"
@@ -88,7 +99,7 @@ export function Throttle({
           onChange={(e) => onChange(e.target.valueAsNumber)}
         />
       </span>
-      <span className="setting">{setting}</span>
+      <span className="setting">{setting()}</span>
     </label>
   );
-}
+};

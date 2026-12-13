@@ -1,11 +1,15 @@
 import { useEffect, useRef } from 'react';
+
 import { animateBlast } from './blast';
+
 import './kaboom.css';
 
-export function Kaboom({ repair }: { repair(): void }) {
+export const Kaboom = ({ repair }: { repair: () => void }) => {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    if (canvas.current) return animateBlast(canvas.current);
+    if (canvas.current) {
+      return animateBlast(canvas.current);
+    }
   }, []);
   return (
     <main className="kaboom" aria-label="Boiler explosion">
@@ -16,7 +20,9 @@ export function Kaboom({ repair }: { repair(): void }) {
           type="button"
           autoFocus
           onKeyDown={(e) => {
-            if (e.repeat) e.preventDefault();
+            if (e.repeat) {
+              e.preventDefault();
+            }
           }}
           onClick={repair}
         >
@@ -25,4 +31,4 @@ export function Kaboom({ repair }: { repair(): void }) {
       </div>
     </main>
   );
-}
+};

@@ -33,19 +33,19 @@ const watchSpeed = fromCallback(({ sendBack }) => {
 
 // Arcade-scale motion in mph. A low notch settles at a lower cruising
 // speed as resistance builds. Closing the throttle lets the train roll.
-export function cruiseSpeed(notch: number) {
-  return notch > 0 ? 60 * Math.sqrt(notch / 8) : 0;
-}
+export const cruiseSpeed = (notch: number) =>
+  notch > 0 ? 60 * Math.sqrt(notch / 8) : 0;
 
-export function nextSpeed(mph: number, notch: number, seconds: number) {
+export const nextSpeed = (mph: number, notch: number, seconds: number) => {
   const drag = 1.25 + (2.25 * mph) / 60;
+  const deceleration = notch < 0 ? 10 : drag;
   const acceleration =
-    notch < 0 ? -10 : notch === 0 ? -drag : 6 * (notch / 8 - (mph / 60) ** 2);
+    notch > 0 ? 6 * (notch / 8 - (mph / 60) ** 2) : -deceleration;
   const next = Math.max(0, mph + acceleration * seconds);
   const target = cruiseSpeed(notch);
   // Snap the last fraction of a mph so the simulation can sleep at equilibrium.
   return Math.abs(next - target) < 0.1 ? target : next;
-}
+};
 
 export const speedMachine = createMachine({
   types: {} as {

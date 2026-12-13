@@ -1,38 +1,46 @@
-import { useCallback, useEffect, useRef, type PointerEvent } from 'react';
+import { useCallback, useId, useEffect, useRef } from 'react';
+import type { PointerEvent } from 'react';
 
 interface WhistleButtonProps {
   sounding: boolean;
-  startSounding(): void;
-  stopSounding(): void;
-  tap(): void;
+  startSounding: () => void;
+  stopSounding: () => void;
+  tap: () => void;
   pressure: number;
-  changePressure(value: number): void;
+  changePressure: (value: number) => void;
 }
 
-export default function WhistleButton({
+const WhistleButton = ({
   sounding,
   startSounding,
   stopSounding,
   tap,
   pressure,
   changePressure,
-}: WhistleButtonProps) {
+}: WhistleButtonProps) => {
+  const description = useId();
   const drag = useRef({ y: 0, pressure: 0 });
   const held = useRef<number | 'Enter' | ' ' | null>(null);
 
   const release = useCallback(() => {
-    if (held.current === null) return;
+    if (held.current === null) {
+      return;
+    }
     held.current = null;
     stopSounding();
   }, [stopSounding]);
 
-  function releasePointer(event: PointerEvent<HTMLButtonElement>) {
-    if (held.current === event.pointerId) release();
-  }
+  const releasePointer = (event: PointerEvent<HTMLButtonElement>) => {
+    if (held.current === event.pointerId) {
+      release();
+    }
+  };
 
   useEffect(() => {
     const onVisibilityChange = () => {
-      if (document.hidden) release();
+      if (document.hidden) {
+        release();
+      }
     };
     document.addEventListener('visibilitychange', onVisibilityChange);
     window.addEventListener('blur', release);
@@ -50,16 +58,20 @@ export default function WhistleButton({
       aria-label="Whistle"
       aria-pressed={sounding}
       className="whistle"
-      aria-description="Hold and pull down for more steam. Use the arrow keys to adjust the valve."
+      aria-describedby={description}
       onPointerDown={(event) => {
-        if (event.button !== 0 || held.current !== null) return;
+        if (event.button !== 0 || held.current !== null) {
+          return;
+        }
         event.currentTarget.setPointerCapture?.(event.pointerId);
         held.current = event.pointerId;
         drag.current = { y: event.clientY, pressure };
         startSounding();
       }}
       onPointerMove={(event) => {
-        if (held.current !== event.pointerId) return;
+        if (held.current !== event.pointerId) {
+          return;
+        }
         const value =
           drag.current.pressure + (event.clientY - drag.current.y) * 0.55;
         changePressure(Math.max(5, Math.min(100, Math.round(value))));
@@ -79,17 +91,25 @@ export default function WhistleButton({
           );
           return;
         }
-        if (event.key !== 'Enter' && event.key !== ' ') return;
+        if (event.key !== 'Enter' && event.key !== ' ') {
+          return;
+        }
         event.preventDefault();
-        if (event.repeat || held.current !== null) return;
+        if (event.repeat || held.current !== null) {
+          return;
+        }
         held.current = event.key;
         startSounding();
       }}
       onKeyUp={(event) => {
-        if (held.current === event.key) release();
+        if (held.current === event.key) {
+          release();
+        }
       }}
       onBlur={() => {
-        if (typeof held.current === 'string') release();
+        if (typeof held.current === 'string') {
+          release();
+        }
       }}
       onClick={(event) => {
         if (event.detail === 0 && held.current === null) {
@@ -112,8 +132,14 @@ export default function WhistleButton({
         <span className="anchor" />
         <span className="arrow">↓</span>
       </span>
+      <span id={description} hidden>
+        Hold and pull down for more steam. Use the arrow keys to adjust the
+        valve.
+      </span>
       <span>Whistle</span>
-      <span className="setting">{sounding ? pressure + '%' : 'Pull'}</span>
+      <span className="setting">{sounding ? `${pressure}%` : 'Pull'}</span>
     </button>
   );
-}
+};
+
+export default WhistleButton;

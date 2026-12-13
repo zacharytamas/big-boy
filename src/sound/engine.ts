@@ -3,11 +3,11 @@ import { createExhaust } from './exhaust';
 import type { Mixer } from './mixer';
 import type { EngineSamples } from './samples';
 
-export function startEngine(
+export const startEngine = (
   mixer: Mixer,
   { oil, startup, runningLoop, jointSamples, chuffs }: EngineSamples,
   spinUp: boolean
-) {
+) => {
   const { ctx, mix, space, gain, filter, noise } = mixer;
   // Each run owns its output and looping sources, including the delayed turbine.
   const output = gain(mix, 1);
@@ -26,25 +26,36 @@ export function startEngine(
     [20, 0.53, 0.18],
     [26, 0.42, 0.21],
   ];
-  let feet = 0,
-    crossing = 0,
-    lastTake = -1;
+  let crossing = 0;
+  let feet = 0;
+  let lastTake = -1;
   const bag: number[] = [];
-  function nextTake() {
+  const swap = (i: number, j: number) => {
+    const take = bag[i];
+    bag[i] = bag[j];
+    bag[j] = take;
+  };
+  const nextTake = () => {
     if (!bag.length) {
       bag.push(...jointSamples.keys());
-      for (let i = bag.length - 1; i > 0; i--) {
+      for (let i = bag.length - 1; i > 0; i -= 1) {
         const j = Math.floor(Math.random() * (i + 1));
-        [bag[i], bag[j]] = [bag[j], bag[i]];
+        swap(i, j);
       }
-      if (bag.at(-1) === lastTake) [bag[0], bag[7]] = [bag[7], bag[0]];
+      if (bag.at(-1) === lastTake) {
+        swap(0, bag.length - 1);
+      }
     }
-    lastTake = bag.pop()!;
+    const take = bag.pop();
+    if (take === undefined) {
+      throw new Error('Missing rail joint samples');
+    }
+    lastTake = take;
     return lastTake;
-  }
-  function clank(i: number, at: number, level: number, pan: number) {
-    const src = ctx.createBufferSource(),
-      pos = ctx.createStereoPanner();
+  };
+  const clank = (i: number, at: number, level: number, pan: number) => {
+    const src = ctx.createBufferSource();
+    const pos = ctx.createStereoPanner();
     src.buffer = jointSamples[i];
     pos.pan.value = pan;
     const amp = gain(joints, 0);
@@ -52,48 +63,50 @@ export function startEngine(
     amp.gain.linearRampToValueAtTime(level, at + 0.0007);
     src.connect(pos).connect(amp);
     src.start(at);
-  }
-  function track(start: number, end: number, mph: number) {
+  };
+  const track = (start: number, end: number, mph: number) => {
     const fps = (mph * 5280) / 3600;
     const until = feet + (end - start) * fps;
     while (true) {
       const [offset, strength, pan] = crossings[crossing % 4];
       const mark = 39 * Math.floor(crossing / 4) + offset;
-      if (mark >= until) break;
+      if (mark >= until) {
+        break;
+      }
       const level = (0.24 + 0.3 * Math.sqrt(mph / 30)) * strength;
       clank(nextTake(), start + (mark - feet) / fps, level, pan);
-      crossing++;
+      crossing += 1;
     }
     feet = until;
-  }
+  };
 
-  const flame = gain(motion, 0),
-    burner = ctx.createBufferSource();
+  const flame = gain(motion, 0);
+  const burner = ctx.createBufferSource();
   burner.buffer = oil;
   burner.loop = true;
   burner.connect(flame);
   burner.start();
   loops.push(burner);
 
-  function startTurbine() {
+  const startTurbine = () => {
     const t = ctx.currentTime;
     const gate = gain(motion, 0);
     gate.gain.setTargetAtTime(1, t, 0.085);
-    function play(
+    const play = (
       buffer: AudioBuffer,
       loop: boolean,
       at: number,
       level: number
-    ) {
-      const src = ctx.createBufferSource(),
-        amp = gain(gate, level);
+    ) => {
+      const src = ctx.createBufferSource();
+      const amp = gain(gate, level);
       src.buffer = buffer;
       src.loop = loop;
       src.connect(amp);
       src.start(at);
       loops.push(src);
       return amp.gain;
-    }
+    };
     const end = spinUp ? t + startup.duration : t;
     const overlap = 1.65;
     const steady = play(
@@ -104,19 +117,19 @@ export function startEngine(
     );
     if (spinUp) {
       const spin = play(startup, false, t, 0.36);
-      for (let i = 0; i <= 48; i++) {
+      for (let i = 0; i <= 48; i += 1) {
         const at = end - overlap + (overlap * i) / 48;
         const angle = (Math.PI * i) / 96;
         spin.linearRampToValueAtTime(0.36 * Math.cos(angle), at);
         steady.linearRampToValueAtTime(0.092 * Math.sin(angle), at);
       }
     }
-  }
+  };
   startTurbine();
   // Separate bands for tire rumble, running gear, draft and escaping steam.
-  function bed(hz: number, q: number, high: number, offset: number) {
-    const s = ctx.createBufferSource(),
-      g = gain(motion, 0);
+  const bed = (hz: number, q: number, high: number, offset: number) => {
+    const s = ctx.createBufferSource();
+    const g = gain(motion, 0);
     s.buffer = noise;
     s.loop = true;
     const band = filter(filter(g, 'highpass', high), 'bandpass', hz, q);
@@ -127,30 +140,34 @@ export function startEngine(
       g.gain.setTargetAtTime(level, t, 0.085);
       band.frequency.setTargetAtTime(freq, t, 0.16);
     };
-  }
-  const low = bed(80, 1.5, 34, 0.12),
-    wheels = bed(440, 1.2, 195, 2.63);
+  };
+  const low = bed(80, 1.5, 34, 0.12);
+  const wheels = bed(440, 1.2, 195, 2.63);
   const steam = bed(3200, 0.75, 1450, 8.72);
   let last = -1;
-  function rolling(t: number, mph: number, load: number) {
-    if (t - last < 0.035) return;
+  const rolling = (t: number, mph: number, load: number) => {
+    if (t - last < 0.035) {
+      return;
+    }
     last = t;
-    const v = Math.sqrt(mph / 60),
-      sway = 1 + 0.09 * Math.sin(t * 3.3) + 0.06 * Math.sin(t * 5.9);
+    const v = Math.sqrt(mph / 60);
+    const sway = 1 + 0.09 * Math.sin(t * 3.3) + 0.06 * Math.sin(t * 5.9);
 
     low(0.84 * v * sway, 72 + 45 * v, t);
     wheels((0.123 * v) / sway, 335 + 425 * v, t);
     flame.gain.setTargetAtTime(0.125 + 0.092 * load * v, t, 0.48);
     steam((0.005 + 0.012 * load * v) * sway, 2630 + 450 * Math.sin(t * 1.7), t);
-  }
+  };
 
-  function stop() {
+  const stop = () => {
     const t = ctx.currentTime;
     output.gain.setTargetAtTime(0, t, 0.035);
-    for (const source of loops) source.stop(t + 0.25);
-  }
+    for (const source of loops) {
+      source.stop(t + 0.25);
+    }
+  };
   // A short impact followed by the quieter return of the linkage.
-  function knock(at: number, bank: number, strength: number) {
+  const knock = (at: number, bank: number, strength: number) => {
     const pan = ctx.createStereoPanner();
     pan.pan.value = bank ? 0.22 : -0.22;
     pan.connect(rods);
@@ -174,11 +191,11 @@ export function startEngine(
       ring.start(at);
       ring.stop(at + 0.115);
     }
-  }
-  let phase = 0,
-    index = 0,
-    next = 0;
-  function advance(from: number, to: number, mph: number, load: number) {
+  };
+  let index = 0;
+  let next = 0;
+  let phase = 0;
+  const advance = (from: number, to: number, mph: number, load: number) => {
     rolling(from, mph, load);
     if (mph <= 0) {
       next = to;
@@ -192,7 +209,9 @@ export function startEngine(
       next = from;
     }
     const interval = 1 / (4 * driverTurnsPerSecond(mph));
-    if (to <= next) return;
+    if (to <= next) {
+      return;
+    }
     track(next, to, mph);
     const endPhase = phase + (to - next) / interval;
     while (true) {
@@ -201,24 +220,28 @@ export function startEngine(
       const drift = Math.sin(pair * 0.063);
       const offset = 0.105 + 0.075 * drift;
       const beatPhase = pair + (bank ? offset : 0);
-      if (beatPhase >= endPhase) break;
+      if (beatPhase >= endPhase) {
+        break;
+      }
       if (beatPhase >= phase) {
         const at = next + (beatPhase - phase) * interval;
         if (load > 0) {
           stroke(at, bank, pair, load, interval, mph);
         }
       }
-      index++;
+      index += 1;
     }
     // Schedule from wheel phase so changing speed preserves the timing between strokes.
-    for (let k = Math.floor(phase / 2); k * 2 < endPhase; k++) {
+    for (let k = Math.floor(phase / 2); k * 2 < endPhase; k += 1) {
       for (const [offset, bank, weight] of [
         [0.58, 0, 1],
         [0.92 + 0.13 * Math.sin(k * 0.126), 1, 0.65],
         [1.64, 0, 0.53],
       ]) {
         const pos = k * 2 + offset;
-        if (pos < phase || pos >= endPhase) continue;
+        if (pos < phase || pos >= endPhase) {
+          continue;
+        }
         const at = next + (pos - phase) * interval;
         knock(
           at,
@@ -231,7 +254,7 @@ export function startEngine(
     }
     phase = endPhase;
     next = to;
-  }
+  };
 
   return { advance, stop };
-}
+};

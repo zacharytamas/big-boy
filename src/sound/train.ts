@@ -5,37 +5,42 @@ import { loadEngine } from './samples';
 import { pullWhistle } from './whistle';
 
 // Each control can load independently on one shared audio context.
-export function createTrain() {
+export const createTrain = () => {
   let context: AudioContext | undefined;
   let mixer: ReturnType<typeof createMixer> | undefined;
   const samples = new Map<string, Promise<AudioBuffer>>();
-  let speed = 0,
-    load = 0.66,
-    pressure = 0.82;
+  let load = 0.66;
+  let pressure = 0.82;
+  let speed = 0;
   let whistle: ReturnType<typeof pullWhistle> | undefined;
 
-  function open() {
-    const ctx = (context ??= new AudioContext());
-    const graph = (mixer ??= createMixer(ctx));
-    function sample(name: string) {
+  const open = () => {
+    context ??= new AudioContext();
+    const ctx = context;
+    mixer ??= createMixer(ctx);
+    const graph = mixer;
+    const decode = async (name: string) => {
+      try {
+        const response = await fetch(`/sounds/${name}.wav`);
+        if (!response.ok) {
+          throw new Error(`Could not load ${name}`);
+        }
+        return await ctx.decodeAudioData(await response.arrayBuffer());
+      } catch (error) {
+        samples.delete(name);
+        throw error;
+      }
+    };
+    const sample = (name: string) => {
       let pending = samples.get(name);
       if (!pending) {
-        pending = fetch('/sounds/' + name + '.wav')
-          .then((response) => {
-            if (!response.ok) throw new Error('Could not load ' + name);
-            return response.arrayBuffer();
-          })
-          .then((data) => ctx.decodeAudioData(data))
-          .catch((error) => {
-            samples.delete(name);
-            throw error;
-          });
+        pending = decode(name);
         samples.set(name, pending);
       }
       return pending;
-    }
+    };
     return { ctx, graph, sample };
-  }
+  };
 
   return {
     setMotion(mph: number, effort: number) {
@@ -49,7 +54,9 @@ export function createTrain() {
     // Browsers may block audio until a gesture. Until then the engine runs on
     // the suspended clock, and the first gesture starts it in place.
     unlock() {
-      if (context && context.state !== 'running') void context.resume();
+      if (context && context.state !== 'running') {
+        context.resume();
+      }
     },
     async engine() {
       const { ctx, graph, sample } = open();
@@ -57,10 +64,10 @@ export function createTrain() {
       return () => {
         const run = startEngine(graph, buffers, speed === 0);
         // A short lookahead lets the audio clock place strokes between UI ticks.
-        function tick() {
+        const tick = () => {
           const now = ctx.currentTime;
           run.advance(now, now + 0.09, speed, load);
-        }
+        };
         tick();
         const timer = window.setInterval(tick, 25);
         return () => {
@@ -82,16 +89,22 @@ export function createTrain() {
       };
     },
     warning(seconds: number) {
-      if (mixer) warning(mixer, seconds);
+      if (mixer) {
+        warning(mixer, seconds);
+      }
     },
     blowout() {
-      if (mixer) blowout(mixer);
+      if (mixer) {
+        blowout(mixer);
+      }
     },
     close() {
-      if (context) void context.close();
+      if (context) {
+        void context.close();
+      }
       context = undefined;
       mixer = undefined;
       samples.clear();
     },
   };
-}
+};

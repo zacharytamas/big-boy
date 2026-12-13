@@ -522,7 +522,7 @@ header.expanded ~ * {
   font-size: max(11px, calc(12 * var(--u)));
   letter-spacing: 0.12em;
 }
-.indicators span[role] {
+.indicators :is(span[role], .message) {
   text-transform: none;
   letter-spacing: 0;
   font: 500 13px system-ui;
@@ -668,7 +668,7 @@ footer {
     width: 19%;
     height: 10%;
   }
-  .indicators span[role] {
+  .indicators :is(span[role], .message) {
     font-size: 12px;
     line-height: 1.2;
   }
