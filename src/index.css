@@ -52,7 +52,6 @@ button:focus-visible,
     #fbe5a3 87%,
     #835022
   );
-  --edge: linear-gradient(#fff0bc, #dfb66c 22%, #81511f 72%, #f0c77b);
   --bevel: inset 0 1px 1px #fff5c8, inset 0 -2px 2px #3c2107, 0 2px 3px #0009;
 }
 .panel {
@@ -99,39 +98,77 @@ button:focus-visible,
   position: absolute;
 }
 header {
-  inset: 2.6% 10% auto;
-  height: 7%;
-  display: flex;
-  align-items: center;
-  justify-content: space-around;
-  letter-spacing: 0.16em;
-}
-h1 {
-  position: relative;
-  display: grid;
-  place-items: center;
-  height: 100%;
-  width: 58%;
-  background: linear-gradient(120deg, #43291a, #211a14 65%, #392314);
-  font:
-    bold calc(36 * var(--u))/1 Georgia,
-    serif;
-  letter-spacing: 0.14em;
-  padding-left: 0.14em;
-  color: #ffda93;
-  border: calc(3 * var(--u)) solid #bd904c;
+  inset: 2.4% 5% auto;
+  aspect-ratio: 20/9;
+  padding: calc(4 * var(--u));
+  background: var(--brass);
+  border-radius: calc(10 * var(--u));
   box-shadow:
     var(--bevel),
-    inset 0 0 0 3px #2b1f10,
-    inset 0 0 0 4px #d7ad68;
-  border-radius: 6px;
-  text-shadow:
-    0 2px #774719,
-    0 3px 2px #000;
+    0 0 0 2px #180e08,
+    0 4px 7px #0009;
+  overflow: hidden;
 }
-.bolt,
-h1:before,
-h1:after {
+.panorama {
+  width: 100%;
+  height: 100%;
+  border: 2px solid #24170b;
+  border-radius: calc(7 * var(--u));
+  overflow: hidden;
+}
+.panorama canvas {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: left 36%;
+}
+header button {
+  position: absolute;
+  top: calc(5 * var(--u));
+  right: calc(5 * var(--u));
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: #fff6d9;
+  border-radius: 9px;
+}
+header button svg {
+  box-sizing: content-box;
+  padding: 5px;
+  border: 1px solid #fff0bca6;
+  border-radius: 7px;
+  background: #101d1ecc;
+  box-shadow: 0 1px 3px #0007;
+}
+header button:focus-visible {
+  outline-offset: -4px;
+}
+header.expanded {
+  inset: 0;
+  aspect-ratio: auto;
+  border-radius: inherit;
+  z-index: 1;
+}
+header.expanded ~ * {
+  visibility: hidden;
+}
+.expanded .panorama {
+  position: absolute;
+  inset: calc(4 * var(--u));
+  width: auto;
+  height: auto;
+  border-radius: calc(16 * var(--u));
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+}
+.expanded canvas {
+  width: auto;
+  max-width: none;
+  min-width: 100%;
+}
+.bolt {
   content: '';
   position: absolute;
   display: block;
@@ -153,16 +190,6 @@ h1:after {
   left: calc(18 * var(--u));
   top: calc(18 * var(--u));
 }
-h1:before,
-h1:after {
-  width: calc(8 * var(--u));
-  left: 7%;
-  top: 41%;
-}
-h1:after {
-  left: auto;
-  right: 7%;
-}
 .bolt:nth-last-child(even) {
   left: auto;
   right: calc(18 * var(--u));
@@ -170,7 +197,7 @@ h1:after {
 }
 .bolt:nth-last-child(-n + 2) {
   top: auto;
-  bottom: calc(18 * var(--u));
+  bottom: calc(48 * var(--u));
 }
 .gauge {
   border-radius: 50%;
@@ -184,9 +211,9 @@ h1:after {
   text-shadow: none;
 }
 .speed {
-  top: 11.6%;
-  left: 6.3%;
-  width: 70%;
+  top: 24%;
+  left: 10%;
+  width: 61%;
 }
 .dial {
   position: absolute;
@@ -240,41 +267,7 @@ h1:after {
   border-radius: 50%;
   box-shadow: var(--bevel);
 }
-.modes {
-  top: 47.5%;
-  left: 6%;
-  width: 71%;
-  height: max(44px, 6.1%);
-  display: flex;
-  align-items: stretch;
-  border-radius: 8px;
-  background: #0c1915;
-  border: 1px solid #856941;
-  padding: 3px;
-  box-shadow:
-    inset 0 2px 5px #000,
-    0 1px #c5debf55;
-}
-.modes button {
-  flex: 1;
-  position: relative;
-  text-transform: uppercase;
-  letter-spacing: 0.11em;
-  border-radius: 5px;
-}
-.modes button:before {
-  position: absolute;
-  inset: -4px 0;
-  content: '';
-}
-.modes button[aria-pressed='true'] {
-  color: #241905;
-  background: var(--edge);
-  text-shadow: 0 1px #fff6;
-  box-shadow: var(--bevel);
-}
 .lever,
-.steam,
 .whistle {
   display: flex;
   flex-direction: column;
@@ -400,22 +393,24 @@ h1:after {
   cursor: grabbing;
 }
 .steam {
+  display: grid;
+  place-items: center;
   top: 56.5%;
   left: 42.5%;
   height: 25.2%;
   width: 34%;
 }
 .boiler {
-  width: 98%;
-  margin: 5% 0 3%;
+  position: relative;
+  width: 100%;
 }
 .boiler .needle {
   transition: transform 1.4s ease-in-out;
 }
 .whistle {
-  top: 11%;
+  top: 24%;
   left: 78%;
-  height: 70.7%;
+  height: 57.7%;
   width: 16.5%;
   font-size: max(10px, calc(11.5 * var(--u)));
   letter-spacing: 0.04em;
@@ -520,7 +515,7 @@ h1:after {
   top: 82.5%;
   width: 90%;
   left: 5%;
-  height: 4.4%;
+  height: 4.1%;
   display: grid;
   place-items: center;
   text-align: center;
@@ -544,7 +539,7 @@ footer {
   display: grid;
   justify-items: center;
   align-content: space-between;
-  width: 44%;
+  flex: 1;
   padding-top: 2.5%;
   letter-spacing: 0.065em;
   text-transform: uppercase;
@@ -586,15 +581,9 @@ footer {
     transition: none !important;
   }
 }
-.boiler {
-  position: relative;
-  flex: none;
-}
-h1 {
-  font-family: 'Times New Roman', serif;
-}
-.bolt:nth-last-child(-n + 2) {
-  bottom: calc(48 * var(--u));
+
+.bolt:nth-last-child(n + 3) {
+  display: none;
 }
 @media (max-height: 657px) and (orientation: portrait) {
   .cab {
@@ -604,21 +593,18 @@ h1 {
     aspect-ratio: 360/640;
   }
   .speed {
-    width: 60%;
-    left: 11%;
-    top: 10.7%;
+    width: 47%;
+    left: 17%;
+    top: 27%;
   }
-  .modes {
-    top: 45.8%;
+  .whistle {
+    top: 27%;
+    height: 54%;
   }
   .lever,
   .steam {
     top: 55%;
     height: 26%;
-  }
-  .boiler {
-    width: 86%;
-    margin: 2%;
   }
   .indicators {
     top: 81.8%;
@@ -643,14 +629,13 @@ h1 {
   }
   header {
     top: 4%;
-    height: 11%;
-    left: 24%;
-    right: 36%;
+    left: 28%;
+    right: 21%;
   }
   .speed {
-    top: 18.5%;
-    left: 26%;
-    width: 36%;
+    top: 45%;
+    left: 30%;
+    width: 20%;
   }
   .lever {
     left: 5%;
@@ -659,13 +644,10 @@ h1 {
     height: 50%;
   }
   .steam {
-    left: 66%;
-    width: 17%;
-    top: 32%;
-    height: 41%;
-  }
-  .boiler {
-    margin: 0;
+    left: 56%;
+    width: 20%;
+    top: 45%;
+    height: 34%;
   }
   .whistle {
     left: 86%;
@@ -676,12 +658,6 @@ h1 {
   .channel {
     width: 72%;
     height: 87%;
-  }
-  .modes {
-    left: 63%;
-    top: 15%;
-    width: 24%;
-    height: 11%;
   }
   .indicators {
     left: 4%;
@@ -709,7 +685,27 @@ h1 {
   .rim {
     width: max(40px, calc(49 * var(--u)));
   }
+  .bolt:nth-last-child(n + 3) {
+    display: block;
+  }
   .bolt:nth-last-child(-n + 2) {
     bottom: calc(18 * var(--u));
+  }
+}
+.expanded .panorama:focus-visible {
+  outline: 3px solid #fff3be;
+  outline-offset: -4px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  header.expanded {
+    animation: open-window 220ms ease-out;
+  }
+}
+@keyframes open-window {
+  from {
+    clip-path: inset(2% 5% 75% round 12px);
+  }
+  to {
+    clip-path: inset(0 round 12px);
   }
 }

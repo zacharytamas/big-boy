@@ -1,3 +1,4 @@
+import { driverTurnsPerSecond } from '../drivers';
 import { createExhaust } from './exhaust';
 import type { Mixer } from './mixer';
 import type { EngineSamples } from './samples';
@@ -190,7 +191,7 @@ export function startEngine(
       index = 0;
       next = from;
     }
-    const interval = (Math.PI * 68 * 0.0254) / (4 * mph * 0.44704);
+    const interval = 1 / (4 * driverTurnsPerSecond(mph));
     if (to <= next) return;
     track(next, to, mph);
     const endPhase = phase + (to - next) / interval;

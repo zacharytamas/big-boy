@@ -103,7 +103,7 @@ test('automatic speed follows GPS until the user returns to manual control', () 
     target: { value: '0' },
   });
   expect(screen.getByText('22 mph')).toBeInTheDocument();
-  fireEvent.click(screen.getByText('Manual'));
+  fireEvent.click(screen.getByRole('button', { name: 'GPS', pressed: true }));
   expect(clearWatch).toHaveBeenCalledWith(42);
   expect(screen.getByText('22 mph')).toBeInTheDocument();
   expect(screen.getByLabelText('Throttle')).toHaveValue('0');
@@ -218,6 +218,9 @@ test('GPS permission denial returns to manual control and retry clears the messa
   const [, fail] = watchPosition.mock.calls[0];
   act(() => fail({ code: 1 }));
   expect(screen.getByRole('status')).toHaveTextContent(/denied/i);
+  expect(
+    screen.getByRole('button', { name: 'GPS', pressed: false })
+  ).toBeInTheDocument();
   expect(screen.getByText('0 mph')).toBeInTheDocument();
   expect(clearWatch).toHaveBeenCalledWith(42);
   setThrottle(4);
@@ -325,22 +328,13 @@ test('a failed sample can be retried', async () => {
 test('controls expose their names and toggle states', () => {
   mockGeolocation();
   render(<App />);
-  for (const name of ['Engine', 'Bell']) {
+  for (const name of ['Engine', 'Bell', 'GPS']) {
     const button = screen.getByRole('button', { name, pressed: false });
     fireEvent.click(button);
     expect(button).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(button);
     expect(button).toHaveAttribute('aria-pressed', 'false');
   }
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Automatic speed', pressed: false })
-  );
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Manual', pressed: false })
-  );
-  expect(
-    screen.getByRole('button', { name: 'Manual', pressed: true })
-  ).toBeInTheDocument();
 });
 
 test.each(['Enter', ' '])(
@@ -430,7 +424,7 @@ test('full throttle settles at 60 mph, and GPS takes over without drift', async 
   roll(1000);
   expect(screen.getByText('71 mph')).toBeInTheDocument();
   expect(advance).toHaveBeenLastCalledWith(1, 1.09, 60, 0.66);
-  fireEvent.click(screen.getByText('Manual'));
+  fireEvent.click(screen.getByRole('button', { name: 'GPS', pressed: true }));
   expect(screen.getByText('60 mph')).toBeInTheDocument();
   roll(1000);
   expect(screen.getByText('56 mph')).toBeInTheDocument();
@@ -526,3 +520,25 @@ test.each(['pointerCancel', 'lostPointerCapture', 'pointerUp'] as const)(
     expect(throttle).toHaveValue('-1');
   }
 );
+
+test('expand and restore the locomotive without restarting the train', async () => {
+  render(<App />);
+  await act(async () => fireEvent.click(screen.getByText('Engine')));
+  setThrottle(5);
+  const expand = screen.getByRole('button', {
+    name: 'Expand locomotive view',
+    expanded: false,
+  });
+  fireEvent.click(expand);
+  expect(
+    screen.getByRole('button', { name: 'Restore cab controls', expanded: true })
+  ).toBe(expand);
+  fireEvent.keyDown(document, { key: 'Escape' });
+  expect(expand).toHaveAttribute('aria-expanded', 'false');
+  fireEvent.click(expand);
+  fireEvent.click(expand);
+  expect(expand).toHaveAttribute('aria-expanded', 'false');
+  expect(screen.getByLabelText('Throttle')).toHaveValue('5');
+  expect(startEngine).toHaveBeenCalledOnce();
+  expect(stop).not.toHaveBeenCalled();
+});
