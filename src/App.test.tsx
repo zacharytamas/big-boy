@@ -533,7 +533,11 @@ test('expand and restore the locomotive without restarting the train', async () 
   expect(
     screen.getByRole('button', { name: 'Restore cab controls', expanded: true })
   ).toBe(expand);
-  fireEvent.keyDown(document, { key: 'Escape' });
+  const panorama = screen.getByRole('region', { name: 'Locomotive panorama' });
+  panorama.focus();
+  expect(panorama).toHaveFocus();
+  fireEvent.keyDown(panorama, { key: 'Escape' });
+  expect(expand).toHaveFocus();
   expect(expand).toHaveAttribute('aria-expanded', 'false');
   fireEvent.click(expand);
   fireEvent.click(expand);
