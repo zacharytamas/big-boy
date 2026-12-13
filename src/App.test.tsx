@@ -1,14 +1,15 @@
+import { beforeEach, expect, onTestFinished, test, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { Howl, HowlCallback } from 'howler';
 import App from './App';
 
-jest.mock('howler');
+vi.mock('howler');
 
 beforeEach(() => {
-  jest.mocked(Howl.prototype.play).mockReturnValue(7);
-  jest.mocked(Howl.prototype.loop).mockReturnThis();
-  jest.mocked(Howl.prototype.fade).mockReturnThis();
-  jest.mocked(Howl.prototype.stop).mockReturnThis();
+  vi.mocked(Howl.prototype.play).mockReturnValue(7);
+  vi.mocked(Howl.prototype.loop).mockReturnThis();
+  vi.mocked(Howl.prototype.fade).mockReturnThis();
+  vi.mocked(Howl.prototype.stop).mockReturnThis();
 });
 
 test('manual controls adjust the displayed speed by one mph', () => {
@@ -21,8 +22,8 @@ test('manual controls adjust the displayed speed by one mph', () => {
 });
 
 test('automatic speed follows GPS until the user returns to manual control', () => {
-  const watchPosition = jest.fn().mockReturnValue(42);
-  const clearWatch = jest.fn();
+  const watchPosition = vi.fn().mockReturnValue(42);
+  const clearWatch = vi.fn();
   Object.defineProperty(navigator, 'geolocation', {
     configurable: true,
     value: { watchPosition, clearWatch },
@@ -50,7 +51,7 @@ test('the engine starts playback and fades out when switched off', () => {
   fireEvent.click(screen.getByText('Engine'));
   expect(screen.getByText('Running')).toBeInTheDocument();
   expect(Howl.prototype.play).toHaveBeenCalledTimes(1);
-  jest.mocked(Howl.prototype.playing).mockReturnValue(true);
+  vi.mocked(Howl.prototype.playing).mockReturnValue(true);
   fireEvent.click(screen.getByText('Engine'));
   expect(screen.getByText('Not Running')).toBeInTheDocument();
   expect(Howl.prototype.fade).toHaveBeenLastCalledWith(
@@ -71,21 +72,36 @@ test('switching the bell off disables looping for the active ring', () => {
   expect(Howl.prototype.loop).toHaveBeenCalledWith(false, 7);
 });
 
-test('holding the whistle loops the sound until release', () => {
-  render(<App />);
-  const whistle = screen.getByText('WHISTLE');
-  fireEvent.mouseDown(whistle);
-  expect(Howl.prototype.play).toHaveBeenCalledWith('loopStart');
-  const [, finishIntro] = jest.mocked(Howl.prototype.once).mock.calls[0];
-  expect(Howl.prototype.once).toHaveBeenCalledWith(
-    'end',
-    expect.any(Function),
-    7
-  );
-  jest.mocked(Howl.prototype.play).mockReturnValue(8);
-  (finishIntro as HowlCallback)(7);
-  expect(Howl.prototype.play).toHaveBeenCalledWith('loop');
-  fireEvent.mouseUp(whistle);
-  expect(Howl.prototype.stop).toHaveBeenCalledWith(8);
-  expect(Howl.prototype.play).toHaveBeenLastCalledWith('loopEnd');
-});
+test.each([
+  { input: 'mouse', press: fireEvent.mouseDown, release: fireEvent.mouseUp },
+  { input: 'touch', press: fireEvent.touchStart, release: fireEvent.touchEnd },
+])(
+  'holding the whistle loops the sound until release ($input)',
+  ({ input, press, release }) => {
+    if (input === 'mouse') {
+      const touch = Object.getOwnPropertyDescriptor(window, 'ontouchstart');
+      if (touch) {
+        Reflect.deleteProperty(window, 'ontouchstart');
+        onTestFinished(() => {
+          Object.defineProperty(window, 'ontouchstart', touch);
+        });
+      }
+    }
+    render(<App />);
+    const whistle = screen.getByText('WHISTLE');
+    press(whistle);
+    expect(Howl.prototype.play).toHaveBeenCalledWith('loopStart');
+    const [, finishIntro] = vi.mocked(Howl.prototype.once).mock.calls[0];
+    expect(Howl.prototype.once).toHaveBeenCalledWith(
+      'end',
+      expect.any(Function),
+      7
+    );
+    vi.mocked(Howl.prototype.play).mockReturnValue(8);
+    (finishIntro as HowlCallback)(7);
+    expect(Howl.prototype.play).toHaveBeenCalledWith('loop');
+    release(whistle);
+    expect(Howl.prototype.stop).toHaveBeenCalledWith(8);
+    expect(Howl.prototype.play).toHaveBeenLastCalledWith('loopEnd');
+  }
+);
