@@ -135,6 +135,50 @@ const stubAudioContext = (state: 'running' | 'suspended') => {
   return resume;
 };
 
+const setVisibility = (state: DocumentVisibilityState) => {
+  Object.defineProperty(document, 'visibilityState', {
+    configurable: true,
+    value: state,
+  });
+  onTestFinished(() => {
+    Reflect.deleteProperty(document, 'visibilityState');
+  });
+  act(() => {
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+};
+
+const mockWakeLock = () => {
+  type Lock = Pick<WakeLockSentinel, 'released' | 'release'>;
+  const sentinels: { released: boolean; release: Lock['release'] }[] = [];
+  const grants: (() => void)[] = [];
+  const request = vi.fn<() => Promise<Lock>>(() => {
+    const sentinel = {
+      released: false,
+      release: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
+    };
+    const pending = Promise.withResolvers<typeof sentinel>();
+    sentinels.push(sentinel);
+    grants.push(() => pending.resolve(sentinel));
+    return pending.promise;
+  });
+  Object.defineProperty(navigator, 'wakeLock', {
+    configurable: true,
+    value: { request },
+  });
+  onTestFinished(() => {
+    Reflect.deleteProperty(navigator, 'wakeLock');
+  });
+  const grant = () =>
+    act(async () => {
+      for (const resolve of grants.splice(0)) {
+        resolve();
+      }
+      await Promise.resolve();
+    });
+  return { request, sentinels, grant };
+};
+
 describe('Big Boy', () => {
   beforeEach(() => {
     vi.stubGlobal('fetch', fetchSample);
@@ -681,5 +725,81 @@ describe('Big Boy', () => {
     layout.matches = false;
     act(() => layout.dispatchEvent(new Event('change')));
     expect(expand).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('keeps one lock while visible even before audio is unlocked', async () => {
+    const { request, sentinels, grant } = mockWakeLock();
+    stubAudioContext('suspended');
+    const { unmount } = render(<App />, { reactStrictMode: true });
+    await settle();
+    expect(request).toHaveBeenCalledWith('screen');
+    await grant();
+    expect(
+      sentinels.filter((lock) => !vi.mocked(lock.release).mock.calls.length)
+    ).toHaveLength(1);
+    unmount();
+    for (const lock of sentinels) {
+      expect(lock.release).toHaveBeenCalledOnce();
+    }
+  });
+
+  it('a wake lock granted after unmount is released at once', async () => {
+    const { request, sentinels, grant } = mockWakeLock();
+    const { unmount } = render(<App />);
+    await settle();
+    expect(request).toHaveBeenCalledOnce();
+    unmount();
+    expect(sentinels[0].release).not.toHaveBeenCalled();
+    await grant();
+    expect(sentinels[0].release).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the screen awake on the repair screen after the engine stops', async () => {
+    const { request, sentinels, grant } = mockWakeLock();
+    await restartCountdown();
+    await grant();
+    roll(5000);
+    expect(screen.getByText('Fix the train!')).toBeInTheDocument();
+    expect(request).toHaveBeenCalledOnce();
+    expect(sentinels[0].release).not.toHaveBeenCalled();
+  });
+
+  it('hiding the page releases the wake lock and showing it reacquires', async () => {
+    const { request, sentinels, grant } = mockWakeLock();
+    render(<App />);
+    await settle();
+    setVisibility('hidden');
+    expect(sentinels[0].release).not.toHaveBeenCalled();
+    await grant();
+    expect(sentinels[0].release).toHaveBeenCalledOnce();
+    setVisibility('visible');
+    expect(request).toHaveBeenCalledTimes(2);
+    await grant();
+    expect(sentinels[1].release).not.toHaveBeenCalled();
+    setVisibility('hidden');
+    expect(sentinels[1].release).toHaveBeenCalledOnce();
+  });
+
+  it('a tap replaces a lock revoked by the browser without duplicating a live lock', async () => {
+    const { request, sentinels, grant } = mockWakeLock();
+    render(<App />);
+    await settle();
+    await grant();
+    fireEvent.pointerUp(document.body);
+    expect(request).toHaveBeenCalledOnce();
+    sentinels[0].released = true;
+    fireEvent.pointerUp(document.body);
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it('a rejected wake lock leaves the engine running and retries later', async () => {
+    const { request } = mockWakeLock();
+    request.mockRejectedValueOnce(new Error('denied'));
+    render(<App />);
+    await settle();
+    expect(startEngine).toHaveBeenCalledOnce();
+    expect(stop).not.toHaveBeenCalled();
+    fireEvent.pointerUp(document.body);
+    expect(request).toHaveBeenCalledTimes(2);
   });
 });
