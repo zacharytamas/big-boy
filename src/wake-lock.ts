@@ -41,9 +41,11 @@ export const keepAwake = () => {
   sync();
   document.addEventListener('visibilitychange', sync);
   document.addEventListener('pointerup', sync, true);
+  document.addEventListener('keydown', sync, true);
   return () => {
     document.removeEventListener('visibilitychange', sync);
     document.removeEventListener('pointerup', sync, true);
+    document.removeEventListener('keydown', sync, true);
     release();
   };
 };

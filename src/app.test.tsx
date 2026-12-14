@@ -792,6 +792,20 @@ describe('Big Boy', () => {
     expect(request).toHaveBeenCalledTimes(2);
   });
 
+  it('keyboard input retries a denied wake lock without a pointer gesture', async () => {
+    const { request, grant } = mockWakeLock();
+    request.mockRejectedValueOnce(new Error('denied'));
+    render(<App />);
+    await settle();
+    expect(request).toHaveBeenCalledOnce();
+    const throttle = screen.getByRole('slider', { name: 'Throttle' });
+    fireEvent.keyDown(throttle, { key: 'ArrowUp' });
+    expect(request).toHaveBeenCalledTimes(2);
+    await grant();
+    fireEvent.keyDown(throttle, { key: 'ArrowDown' });
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
   it('a rejected wake lock leaves the engine running and retries later', async () => {
     const { request } = mockWakeLock();
     request.mockRejectedValueOnce(new Error('denied'));
