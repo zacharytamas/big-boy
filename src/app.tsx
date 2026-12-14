@@ -11,6 +11,7 @@ import { bellMachine } from './machines/bell-machine';
 import { cruiseSpeed, speedMachine } from './machines/speed-machine';
 import { createTrain } from './sound/train';
 import { useSound } from './sound/use-sound';
+import { keepAwake } from './wake-lock';
 
 type Train = ReturnType<typeof createTrain>;
 
@@ -197,6 +198,7 @@ const Cab = ({ train, explode }: { train: Train; explode: () => void }) => {
 const App = () => {
   const train = useMemo(() => createTrain(), []);
   const [exploded, setExploded] = useState(false);
+  useEffect(keepAwake, []);
   useEffect(() => train.close, [train]);
   const explode = useCallback(() => {
     train.setPressure(0.82);
